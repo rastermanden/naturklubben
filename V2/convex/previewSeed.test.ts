@@ -15,13 +15,16 @@ import {
   PREVIEW_GUEST_ALLOWLIST,
   PREVIEW_MARTIN_EMAIL,
   PREVIEW_MEMBER_NAME,
+  TWO_HOURS_MS,
   removePasswordSignup,
   PROD_DEPLOYMENT_SLUG,
   assertPreviewSeedAllowed,
   acceptSharedPreviewPassword,
   isExistingAccountError,
+  isSameCalendarMonth,
   normalizePreviewEmail,
   normalizePreviewPassword,
+  previewEventTimes,
   safePreviewSeedError,
   upsertSharedMemberProfile,
   writePreviewSample,
@@ -119,6 +122,44 @@ describe('preview-legitimationsoplysninger', () => {
     expect(
       PREVIEW_GUEST_ALLOWLIST.filter((guest) => guest.isAdmin),
     ).toHaveLength(6)
+  })
+})
+
+describe('previewEventTimes', () => {
+  it('lægger turen to dage frem midt på måneden', () => {
+    const midMonth = new Date(2026, 10, 15, 12, 0, 0, 0).getTime()
+    const { startAt, endsAt } = previewEventTimes(midMonth)
+
+    expect(new Date(startAt).getFullYear()).toBe(2026)
+    expect(new Date(startAt).getMonth()).toBe(10)
+    expect(new Date(startAt).getDate()).toBe(17)
+    expect(startAt - midMonth).toBe(2 * 24 * 60 * 60 * 1000)
+    expect(endsAt - startAt).toBe(TWO_HOURS_MS)
+  })
+
+  it('krydser ikke månedsskiftet i slutningen af måneden', () => {
+    const cases = [
+      // Næstsidste dag i november -> vælger i morgen (30. nov), ikke 1. dec
+      new Date(2026, 10, 29, 15, 30, 0, 0).getTime(),
+      // Sidste dag i november midt på dagen -> senere samme dag
+      new Date(2026, 10, 30, 12, 0, 0, 0).getTime(),
+      // Sidste dag i november sent på aftenen -> stadig i november
+      new Date(2026, 10, 30, 23, 30, 0, 0).getTime(),
+      // Årsskifte
+      new Date(2026, 11, 30, 14, 0, 0, 0).getTime(),
+      new Date(2026, 11, 31, 23, 45, 0, 0).getTime(),
+      // Slutningen af februar (ikke-skudår)
+      new Date(2026, 1, 27, 10, 0, 0, 0).getTime(),
+      new Date(2026, 1, 28, 22, 30, 0, 0).getTime(),
+    ]
+
+    for (const nowMs of cases) {
+      const { startAt, endsAt } = previewEventTimes(nowMs)
+      expect(isSameCalendarMonth(startAt, nowMs)).toBe(true)
+      expect(startAt).toBeGreaterThanOrEqual(nowMs)
+      expect(endsAt).toBeGreaterThan(nowMs)
+      expect(endsAt - startAt).toBe(TWO_HOURS_MS)
+    }
   })
 })
 
@@ -578,9 +619,58 @@ describe('writePreviewSample', () => {
       (event) => event.title === PREVIEW_EVENT_TITLE,
     )
     expect(previewEvent!.endsAt).toBeGreaterThan(Date.now())
+    expect(isSameCalendarMonth(previewEvent!.startAt, Date.now())).toBe(true)
     expect(
       events.filter((event) => event.title === SWEDEN_NOVEMBER_EVENT_TITLE),
     ).toHaveLength(1)
+  })
+
+  it('flytter en preview-tur i næste måned tilbage til indeværende måned', async () => {
+    const t = createTestConvex()
+    const now = new Date()
+    const nextMonthStart = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      6,
+      12,
+      0,
+      0,
+      0,
+    ).getTime()
+    const userId = await t.run(async (ctx) => {
+      const id = await ctx.db.insert('users', { email: 'preview@example.com' })
+      await ctx.db.insert('authAccounts', {
+        userId: id,
+        provider: 'password',
+        providerAccountId: 'preview@example.com',
+      })
+      await ctx.db.insert('events', {
+        title: PREVIEW_EVENT_TITLE,
+        startAt: nextMonthStart,
+        endAt: nextMonthStart + TWO_HOURS_MS,
+        endsAt: nextMonthStart + TWO_HOURS_MS,
+        isPublic: true,
+        attendingCount: 0,
+        waitlistedCount: 0,
+        approvedGuestCount: 0,
+        createdAt: Date.now(),
+      })
+      return id
+    })
+
+    await t.run(async (ctx) => {
+      await writePreviewSample(ctx, userId)
+    })
+
+    const events = await t.run(async (ctx) => ctx.db.query('events').collect())
+    expect(events).toHaveLength(2)
+    const previewEvent = events.find(
+      (event) => event.title === PREVIEW_EVENT_TITLE,
+    )
+    expect(isSameCalendarMonth(previewEvent!.startAt, Date.now())).toBe(true)
+    expect(previewEvent!.endsAt).toBeGreaterThan(Date.now())
+    expect(previewEvent!.endAt).toBe(previewEvent!.endsAt)
+    expect(previewEvent!.endsAt - previewEvent!.startAt).toBe(TWO_HOURS_MS)
   })
 
   it('sætter Troels som madansvarlig, når hans konto findes', async () => {

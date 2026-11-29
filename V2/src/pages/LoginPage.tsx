@@ -36,14 +36,13 @@ export default function LoginPage() {
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
-  if (isLoading) return null
-
   if (isAuthenticated) {
     return <Navigate to={from} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     setError(null)
     setErrorCodeRaw(null)
     setErrorField(null)
@@ -107,77 +106,94 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-semibold text-ink-body">Log ind</h1>
+    <main
+      aria-busy={isLoading ? 'true' : undefined}
+      className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 p-6"
+    >
+      <h1 id="login-heading" className="text-2xl font-semibold text-ink-body">
+        Log ind
+      </h1>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm text-ink-body">
-          E-mail
-          <input
-            id="login-email"
-            name="email"
-            ref={emailRef}
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={errorField ? true : undefined}
-            aria-describedby={errorField ? 'login-error' : undefined}
-            className="rounded border border-line-strong px-3 py-2 text-base"
-          />
-        </label>
-
-        <label className="flex flex-col gap-1 text-sm text-ink-body">
-          Adgangskode
-          <input
-            id="login-password"
-            name="password"
-            ref={passwordRef}
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-invalid={errorField === 'password' ? true : undefined}
-            aria-describedby={
-              errorField === 'password' ? 'login-error' : undefined
-            }
-            className="rounded border border-line-strong px-3 py-2 text-base"
-          />
-        </label>
-
-        {error && (
-          <p
-            id="login-error"
-            data-code={errorCodeRaw ?? ''}
-            role={errorField ? undefined : 'alert'}
-            className="text-sm text-danger"
+      {isLoading ? (
+        <p role="status" aria-live="polite" className="text-sm text-ink-muted">
+          Tjekker om du allerede er logget ind…
+        </p>
+      ) : (
+        <>
+          <form
+            aria-labelledby="login-heading"
+            onSubmit={handleSubmit}
+            className="flex flex-col gap-4"
           >
-            {error}
-          </p>
-        )}
+            <label className="flex flex-col gap-1 text-sm text-ink-body">
+              E-mail
+              <input
+                id="login-email"
+                name="email"
+                ref={emailRef}
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={errorField ? true : undefined}
+                aria-describedby={errorField ? 'login-error' : undefined}
+                className="rounded border border-line-strong px-3 py-2 text-base"
+              />
+            </label>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="min-h-11 rounded bg-accent px-4 py-2 text-white disabled:opacity-60"
-        >
-          {submitting ? 'Logger ind…' : 'Log ind'}
-        </button>
-      </form>
+            <label className="flex flex-col gap-1 text-sm text-ink-body">
+              Adgangskode
+              <input
+                id="login-password"
+                name="password"
+                ref={passwordRef}
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-invalid={errorField === 'password' ? true : undefined}
+                aria-describedby={
+                  errorField === 'password' ? 'login-error' : undefined
+                }
+                className="rounded border border-line-strong px-3 py-2 text-base"
+              />
+            </label>
 
-      <div className="flex flex-col gap-1 text-sm text-ink-muted">
-        <Link to="/glemt-adgangskode" className="underline">
-          Glemt adgangskode?
-        </Link>
-        <span>
-          Ny i klubben?{' '}
-          <Link to="/opret" className="underline">
-            Opret bruger
-          </Link>
-        </span>
-      </div>
+            {error && (
+              <p
+                id="login-error"
+                data-code={errorCodeRaw ?? ''}
+                role={errorField ? undefined : 'alert'}
+                className="text-sm text-danger"
+              >
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="min-h-11 rounded bg-accent px-4 py-2 text-white disabled:opacity-60"
+            >
+              {submitting ? 'Logger ind…' : 'Log ind'}
+            </button>
+          </form>
+
+          <div className="flex flex-col gap-1 text-sm text-ink-muted">
+            <Link to="/glemt-adgangskode" className="underline">
+              Glemt adgangskode?
+            </Link>
+            <span>
+              Ny i klubben?{' '}
+              <Link to="/opret" className="underline">
+                Opret bruger
+              </Link>
+            </span>
+          </div>
+        </>
+      )}
     </main>
   )
 }
