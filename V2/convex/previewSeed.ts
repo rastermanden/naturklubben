@@ -137,8 +137,46 @@ export const PREVIEW_OBSERVATION_SPECIES = 'Rød ræv'
 /** Et vundet prøveparti: træk 1, 40 træk, under kabalens loft. */
 export const PREVIEW_KABALE_SCORE = 120
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-const TWO_HOURS_MS = 2 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+export const TWO_HOURS_MS = 2 * 60 * 60 * 1000
+
+export function isSameCalendarMonth(aMs: number, bMs: number): boolean {
+  const a = new Date(aMs)
+  const b = new Date(bMs)
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+}
+
+/**
+ * Tidspunkt for `Preview-tur`, så den altid starter i samme kalendermåned som
+ * `nowMs` (lokal dato). Kalenderens månedsvisning på desktop viser kun
+ * indeværende måned.
+ */
+export function previewEventTimes(nowMs: number = Date.now()): {
+  startAt: number
+  endsAt: number
+} {
+  const now = new Date(nowMs)
+  const nextMonthStartMs = new Date(
+    now.getFullYear(),
+    now.getMonth() + 1,
+    1,
+    0,
+    0,
+    0,
+    0,
+  ).getTime()
+
+  for (const offsetDays of [2, 1]) {
+    const candidate = nowMs + offsetDays * DAY_MS
+    if (isSameCalendarMonth(candidate, nowMs)) {
+      return { startAt: candidate, endsAt: candidate + TWO_HOURS_MS }
+    }
+  }
+
+  // Sidste dag i måneden: læg turen senere samme dag, stadig før månedsskiftet.
+  const startAt = Math.min(nowMs + TWO_HOURS_MS, nextMonthStartMs - 1)
+  return { startAt, endsAt: startAt + TWO_HOURS_MS }
+}
 
 /** Samme regler som smoke-testen: uden dem rammer login en anden streng, end den der blev gemt. */
 export function normalizePreviewEmail(value: string | undefined): string {
@@ -635,8 +673,8 @@ export async function writePreviewSample(
     .query('events')
     .filter((q) => q.eq(q.field('title'), PREVIEW_EVENT_TITLE))
     .first()
-  const startAt = Date.now() + WEEK_MS
-  const endsAt = startAt + TWO_HOURS_MS
+  const nowMs = Date.now()
+  const { startAt, endsAt } = previewEventTimes(nowMs)
   if (existingEvent === null) {
     await ctx.db.insert('events', {
       title: PREVIEW_EVENT_TITLE,
@@ -650,11 +688,15 @@ export async function writePreviewSample(
       attendingCount: 0,
       waitlistedCount: 0,
       approvedGuestCount: 0,
-      createdAt: Date.now(),
+      createdAt: nowMs,
     })
-  } else if (existingEvent.endsAt < Date.now()) {
-    // Previewet kan leve længere end den uge, turen blev lagt en uge ud.
-    // Uden et nyt tidspunkt forsvinder den fra den offentlige kalender.
+  } else if (
+    existingEvent.endsAt < nowMs ||
+    !isSameCalendarMonth(existingEvent.startAt, nowMs)
+  ) {
+    // Previewet kan krydse et månedsskifte eller leve længere end turen.
+    // Kalenderens månedsvisning på desktop viser kun indeværende måned, og
+    // en tur i fortiden forsvinder fra den offentlige kalender.
     await ctx.db.patch(existingEvent._id, {
       startAt,
       endAt: endsAt,
