@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, components, internal } from './_generated/api'
+import { ACCESS_TOKEN_TTL_SECONDS } from './authTtl'
 import { DELETION_RESERVATION_MS } from './authz'
 import { hashPassword } from './passwordCrypto'
 import { writeImportedPassword } from './passwords'
@@ -553,6 +554,9 @@ describe('preview-member login på PR-preview', () => {
     const jwtPayload = decodeJwtPayload(firstSignIn.tokens.accessToken)
     expect(jwtPayload.iss).toBe(`${TEST_PREVIEW_CLOUD_URL}/components/auth`)
     expect(jwtPayload.aud).toBe('convex-auth')
+    expect(Number(jwtPayload.exp) - Number(jwtPayload.iat)).toBe(
+      ACCESS_TOKEN_TTL_SECONDS,
+    )
 
     const afterFirst = await t.run(async (ctx) => ({
       users: await ctx.db.query('users').collect(),

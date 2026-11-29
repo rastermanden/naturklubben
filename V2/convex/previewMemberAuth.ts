@@ -10,6 +10,7 @@ import {
   internalQuery,
 } from './_generated/server'
 import { hasActiveDeletionReservation } from './authz'
+import { AUTH_TTL_CONFIG } from './authTtl'
 import { verifyPassword } from './passwordCrypto'
 import { normalizeAuthEmail } from './passwords'
 import { assertPreviewSeedAllowed, PROD_DEPLOYMENT_SLUG } from './previewSeed'
@@ -37,14 +38,6 @@ const VERIFY_FETCH_TIMEOUT_MS = 10_000
 const WINDOW_1_HOUR_MS = 60 * 60 * 1000
 const WINDOW_24_HOURS_MS = 24 * 60 * 60 * 1000
 const ATTEMPT_RETENTION_MS = 25 * 60 * 60 * 1000
-
-const ACCESS_TOKEN_TTL_SECONDS = 60
-const SESSION_MAX_LIFETIME_SECONDS = 30 * 24 * 60 * 60
-const TTL_CONFIG = {
-  accessTokenTtlSeconds: ACCESS_TOKEN_TTL_SECONDS,
-  refreshInactivityTimeoutSeconds: SESSION_MAX_LIFETIME_SECONDS,
-  sessionMaxLifetimeSeconds: SESSION_MAX_LIFETIME_SECONDS,
-}
 
 /**
  * Under `@convex-dev/auth`s indbyggede password-login-grænse (10 pr. time),
@@ -573,7 +566,7 @@ export const completePreviewMemberSignIn = internalMutation({
         componentPath: 'auth',
         userId,
         onSignInHandle,
-        ...TTL_CONFIG,
+        ...AUTH_TTL_CONFIG,
       },
     )
   },

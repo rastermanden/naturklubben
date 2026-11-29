@@ -9,6 +9,7 @@ import {
 import { convexTest, type TestConvex } from 'convex-test'
 import type { GenericSchema, SchemaDefinition } from 'convex/server'
 import { components } from '../convex/_generated/api'
+import { AUTH_TTL_CONFIG } from '../convex/authTtl'
 import type { Id } from '../convex/_generated/dataModel'
 import schema from '../convex/schema'
 
@@ -58,9 +59,7 @@ export async function withAuthUser(
       claims: { method: 'emailPassword', profile: {} },
       componentPath: 'auth',
       userId,
-      accessTokenTtlSeconds: 60,
-      refreshInactivityTimeoutSeconds: 30 * 24 * 60 * 60,
-      sessionMaxLifetimeSeconds: 30 * 24 * 60 * 60,
+      ...AUTH_TTL_CONFIG,
     },
   )
   return t

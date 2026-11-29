@@ -1,6 +1,8 @@
+import { AuthClient, type TokenStorage } from '@convex-dev/auth/browser'
 import { ConvexError } from 'convex/values'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { api, components, internal } from './_generated/api'
+import { ACCESS_TOKEN_TTL_SECONDS } from './authTtl'
 import { isBcryptHash, verifyPassword } from './passwordCrypto'
 import { writeImportedPassword } from './passwords'
 import {
@@ -17,6 +19,67 @@ const LUCIA_SCRYPT_LEGACY_6 =
 // Supabase bcrypt hash for "abc"
 const BCRYPT_ABC =
   '$2a$06$If6bvum7DFjUnE9p2uDeDu0YHzrHM6tf.iqN8.yx.jNN1ILEf7h0i'
+
+function decodeJwtPayload(token: string): Record<string, unknown> {
+  const [, payload] = token.split('.')
+  const normalized = payload.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  return JSON.parse(atob(padded)) as Record<string, unknown>
+}
+
+function mountSharedTabStorage(): {
+  storage: TokenStorage
+  cleanup: () => void
+} {
+  const storage = window.localStorage
+  storage.clear()
+  const origGet = Storage.prototype.getItem
+  const origSet = Storage.prototype.setItem
+  const origRemove = Storage.prototype.removeItem
+
+  Storage.prototype.setItem = function (
+    this: Storage,
+    key: string,
+    value: string,
+  ) {
+    const oldValue = origGet.call(this, key)
+    origSet.call(this, key, value)
+    if (this === storage) {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key,
+          oldValue,
+          newValue: value,
+          storageArea: storage,
+        }),
+      )
+    }
+  }
+
+  Storage.prototype.removeItem = function (this: Storage, key: string) {
+    const oldValue = origGet.call(this, key)
+    origRemove.call(this, key)
+    if (this === storage) {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key,
+          oldValue,
+          newValue: null,
+          storageArea: storage,
+        }),
+      )
+    }
+  }
+
+  return {
+    storage,
+    cleanup: () => {
+      Storage.prototype.setItem = origSet
+      Storage.prototype.removeItem = origRemove
+      storage.clear()
+    },
+  }
+}
 
 function extractCode(text: string | undefined): string {
   const match = /\?code=([^\s&]+)/.exec(text ?? '')
@@ -676,5 +739,254 @@ describe('auth 2.x og v1-kompatibilitet', () => {
     const user = await t.run(async (ctx) => ctx.db.query('users').first())
     expect(user?.email).toBe('legacy@example.com')
     expect(user?.emailVerificationTime).toBeDefined()
+  })
+
+  it('udsteder 60 minutters access-tokens på alle flows og understøtter øjeblikkelig session-tilbagekaldelse', async () => {
+    expect(ACCESS_TOKEN_TTL_SECONDS).toBe(3600)
+    const minRefreshExpiry = Date.now() + 29 * 24 * 60 * 60 * 1000
+
+    const t = createTestConvex()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('allowedEmails', {
+        email: 'ttl@example.com',
+        isAdmin: false,
+      })
+      const legacyId = await ctx.db.insert('users', {
+        email: 'legacyttl@example.com',
+        emailVerificationTime: 1000,
+      })
+      await ctx.db.insert('authAccounts', {
+        userId: legacyId,
+        provider: 'password',
+        providerAccountId: 'legacyttl@example.com',
+        secret: LUCIA_SCRYPT_LEGACY_6,
+        emailVerified: 'legacyttl@example.com',
+      })
+    })
+    const client = t.withRequestMetadata({ ip: '127.0.0.1' })
+
+    const signUp = await client.mutation(api.auth.signUpWithEmailPassword, {
+      email: 'ttl@example.com',
+      password: 'sikker-adgangskode-10',
+    })
+    if (!signUp.success) throw new Error('expected signUp success')
+    let mails = await sentTestEmails(t)
+    const signUpComplete = await client.mutation(
+      api.auth.completeSignUpWithEmailPassword,
+      {
+        emailCode: extractCode(mails[0]?.text),
+        browserSecret: signUp.browserSecret,
+      },
+    )
+    if (signUpComplete.status !== 'complete') {
+      throw new Error('expected completeSignUpWithEmailPassword complete')
+    }
+    const signUpPayload = decodeJwtPayload(signUpComplete.tokens.accessToken)
+    expect(Number(signUpPayload.exp) - Number(signUpPayload.iat)).toBe(3600)
+    expect(signUpComplete.tokens.refreshTokenExpiresAt).toBeGreaterThanOrEqual(
+      minRefreshExpiry,
+    )
+
+    const signIn = await client.mutation(api.auth.signInWithEmailPassword, {
+      email: 'ttl@example.com',
+      password: 'sikker-adgangskode-10',
+    })
+    if (signIn.status !== 'complete') throw new Error('expected signIn')
+    const signInPayload = decodeJwtPayload(signIn.tokens.accessToken)
+    expect(Number(signInPayload.exp) - Number(signInPayload.iat)).toBe(3600)
+    expect(signIn.tokens.refreshTokenExpiresAt).toBeGreaterThanOrEqual(
+      minRefreshExpiry,
+    )
+
+    const legacySignIn = await client.mutation(
+      api.auth.signInWithEmailPassword,
+      {
+        email: 'legacyttl@example.com',
+        password: 'abc123',
+      },
+    )
+    if (legacySignIn.status !== 'complete') {
+      throw new Error('expected legacySignIn')
+    }
+    const legacyPayload = decodeJwtPayload(legacySignIn.tokens.accessToken)
+    expect(Number(legacyPayload.exp) - Number(legacyPayload.iat)).toBe(3600)
+    expect(legacySignIn.tokens.refreshTokenExpiresAt).toBeGreaterThanOrEqual(
+      minRefreshExpiry,
+    )
+
+    const refreshed = await client.mutation(api.auth.refreshSession, {
+      refreshToken: signIn.tokens.refreshToken,
+    })
+    expect(refreshed.kind).toBe('rotated')
+    if (refreshed.kind !== 'rotated') throw new Error('expected rotated')
+    const refreshedPayload = decodeJwtPayload(refreshed.tokens.accessToken)
+    expect(Number(refreshedPayload.exp) - Number(refreshedPayload.iat)).toBe(
+      3600,
+    )
+    expect(refreshed.tokens.refreshTokenExpiresAt).toBeGreaterThanOrEqual(
+      minRefreshExpiry,
+    )
+
+    // Log ud slår igennem med det samme via sessionsopslag, selv om JWT'en lever 60 min.
+    const asMember = client.withIdentity(sessionIdentity(refreshed.tokens))
+    expect(await asMember.query(api.auth.isAuthenticated, {})).toBe(true)
+    await client.mutation(api.auth.signOut, {
+      refreshToken: refreshed.tokens.refreshToken,
+    })
+    expect(await asMember.query(api.auth.isAuthenticated, {})).toBe(false)
+
+    // Nulstilling af adgangskode bruger også 60 minutters access-token-TTL.
+    const recoveryStart = await client.mutation(
+      api.auth.startPasswordRecovery,
+      { email: 'ttl@example.com' },
+    )
+    if (!recoveryStart.success) throw new Error('expected recovery start')
+    mails = await sentTestEmails(t)
+    const recoveryComplete = await client.mutation(
+      api.auth.completePasswordRecovery,
+      {
+        emailCode: extractCode(mails[mails.length - 1]?.text),
+        browserSecret: recoveryStart.browserSecret,
+        newPassword: 'ny-sikker-adgangskode-10',
+      },
+    )
+    if (recoveryComplete.status !== 'complete') {
+      throw new Error('expected recovery complete')
+    }
+    const recoveryPayload = decodeJwtPayload(
+      recoveryComplete.tokens.accessToken,
+    )
+    expect(Number(recoveryPayload.exp) - Number(recoveryPayload.iat)).toBe(3600)
+    expect(
+      recoveryComplete.tokens.refreshTokenExpiresAt,
+    ).toBeGreaterThanOrEqual(minRefreshExpiry)
+  })
+
+  it('holder to faner på delt storage logget ind over flere refresh-cyklusser og beskytter søstersession mod spent token', async () => {
+    const t = createTestConvex()
+    await t.run(async (ctx) => {
+      await ctx.db.insert('allowedEmails', {
+        email: 'faner@example.com',
+        isAdmin: false,
+      })
+    })
+    const client = t.withRequestMetadata({ ip: '127.0.0.1' })
+
+    const signUp = await client.mutation(api.auth.signUpWithEmailPassword, {
+      email: 'faner@example.com',
+      password: 'sikker-adgangskode-10',
+    })
+    if (!signUp.success) throw new Error('expected signUp')
+    const mails = await sentTestEmails(t)
+    const firstSession = await client.mutation(
+      api.auth.completeSignUpWithEmailPassword,
+      {
+        emailCode: extractCode(mails[0]?.text),
+        browserSecret: signUp.browserSecret,
+      },
+    )
+    if (firstSession.status !== 'complete') {
+      throw new Error('expected complete')
+    }
+
+    // Opret også en uafhængig søstersession (fx en anden enhed) for at bevise,
+    // at genbrugsdetektering på én session ikke nedlægger andre sessioner.
+    const siblingSignIn = await client.mutation(
+      api.auth.signInWithEmailPassword,
+      {
+        email: 'faner@example.com',
+        password: 'sikker-adgangskode-10',
+      },
+    )
+    if (siblingSignIn.status !== 'complete') {
+      throw new Error('expected sibling sign-in')
+    }
+
+    // Fane 1 og fane 2 deler browser-storage og holder sig synkroniseret over flere cyklusser.
+    const { storage: sharedStorage, cleanup: cleanupStorage } =
+      mountSharedTabStorage()
+    const makeTab = () =>
+      new AuthClient({
+        mode: 'spa',
+        storage: sharedStorage,
+        storageNamespace: 'https://test.convex.cloud',
+        authApi: {
+          refreshSession: (refreshToken) =>
+            client.mutation(api.auth.refreshSession, { refreshToken }),
+          signOut: async (refreshToken) => {
+            await client.mutation(api.auth.signOut, { refreshToken })
+          },
+        },
+      })
+
+    const tab1 = makeTab()
+    const tab2 = makeTab()
+    await tab1.init()
+    await tab2.init()
+    await tab1.setSession(firstSession.tokens)
+
+    let latestTabAccessToken: string | null = null
+    try {
+      expect(tab1.getSnapshot().isAuthenticated).toBe(true)
+      expect(tab2.getSnapshot().isAuthenticated).toBe(true)
+
+      const tok1 = await tab1.fetchAccessToken({ forceRefreshToken: true })
+      const tok2 = await tab2.fetchAccessToken({ forceRefreshToken: true })
+      const [concurrentA, concurrentB] = await Promise.all([
+        tab1.fetchAccessToken({ forceRefreshToken: true }),
+        tab2.fetchAccessToken({ forceRefreshToken: true }),
+      ])
+      expect(concurrentA).toBe(concurrentB)
+      const tok3 = await tab2.fetchAccessToken({ forceRefreshToken: true })
+
+      for (const tok of [tok1, tok2, concurrentA, concurrentB, tok3]) {
+        expect(tok).toBeTypeOf('string')
+        const payload = decodeJwtPayload(tok!)
+        expect(Number(payload.exp) - Number(payload.iat)).toBe(
+          ACCESS_TOKEN_TTL_SECONDS,
+        )
+      }
+      latestTabAccessToken = tok3
+
+      expect(tab1.getSnapshot().isAuthenticated).toBe(true)
+      expect(tab2.getSnapshot().isAuthenticated).toBe(true)
+      expect(
+        await client
+          .withIdentity(sessionIdentity({ accessToken: tok3! }))
+          .query(api.auth.isAuthenticated, {}),
+      ).toBe(true)
+    } finally {
+      tab1.dispose()
+      tab2.dispose()
+      cleanupStorage()
+    }
+
+    // Hvis et nu brugt (spent) refresh-token fra den første session sendes igen,
+    // tilbagekaldes kun den session via 2.x-genbrugsdetektering...
+    const reuseResult = await client.mutation(api.auth.refreshSession, {
+      refreshToken: firstSession.tokens.refreshToken,
+    })
+    expect(reuseResult).toEqual({ kind: 'noSession' })
+    expect(
+      await client
+        .withIdentity(sessionIdentity({ accessToken: latestTabAccessToken! }))
+        .query(api.auth.isAuthenticated, {}),
+    ).toBe(false)
+
+    // ...men søstersessionen er stadig aktiv og kan rotere normalt.
+    const asSibling = client.withIdentity(sessionIdentity(siblingSignIn.tokens))
+    expect(await asSibling.query(api.auth.isAuthenticated, {})).toBe(true)
+    const siblingRefresh = await client.mutation(api.auth.refreshSession, {
+      refreshToken: siblingSignIn.tokens.refreshToken,
+    })
+    expect(siblingRefresh.kind).toBe('rotated')
+    if (siblingRefresh.kind !== 'rotated') {
+      throw new Error('expected sibling refresh to succeed')
+    }
+    expect(
+      await client
+        .withIdentity(sessionIdentity(siblingRefresh.tokens))
+        .query(api.auth.isAuthenticated, {}),
+    ).toBe(true)
   })
 })

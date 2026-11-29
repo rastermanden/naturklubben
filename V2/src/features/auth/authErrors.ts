@@ -59,6 +59,8 @@ const KNOWN_CODES: Record<string, string> = {
     'Der er forsøgt for mange gange på kort tid. Prøv igen om lidt.',
   PREVIEW_AUTH_UNAVAILABLE:
     'Kunne ikke tjekke dit login lige nu. Prøv igen om lidt.',
+  LOGIN_TIMEOUT:
+    'Der kom ikke svar i tide. Tjek din forbindelse, og prøv igen.',
 }
 
 export function userErrorToAuthError(userError: AuthUserError): string {

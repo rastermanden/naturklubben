@@ -19,6 +19,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import { action, env, mutation, query } from './_generated/server'
 import { authFromAddress } from './authEmail'
+import { AUTH_TTL_CONFIG } from './authTtl'
 import { hashPassword, isBcryptHash, verifyPassword } from './passwordCrypto'
 import { normalizeAuthEmail } from './passwords'
 import {
@@ -34,16 +35,6 @@ import {
  * Nye adgangskoder kræver mindst 10 tegn (2.x-standard). Link i mails peger
  * på `/velkommen` og `/ny-adgangskode` med `?code=`.
  */
-
-const ACCESS_TOKEN_TTL_SECONDS = 60
-const SESSION_MAX_LIFETIME_SECONDS = 30 * 24 * 60 * 60
-const REFRESH_INACTIVITY_TIMEOUT_SECONDS = SESSION_MAX_LIFETIME_SECONDS
-
-const TTL_CONFIG = {
-  accessTokenTtlSeconds: ACCESS_TOKEN_TTL_SECONDS,
-  refreshInactivityTimeoutSeconds: REFRESH_INACTIVITY_TIMEOUT_SECONDS,
-  sessionMaxLifetimeSeconds: SESSION_MAX_LIFETIME_SECONDS,
-}
 
 export const NEW_PASSWORD_MIN_LENGTH = 10
 const MAX_PASSWORD_LENGTH = 100
@@ -364,7 +355,10 @@ async function notifyPasswordChanged(
   })
 }
 
-const auth = setupConvexAuth({ component: components.auth })
+const auth = setupConvexAuth({
+  component: components.auth,
+  ...AUTH_TTL_CONFIG,
+})
 export const { signOut, refreshSession, isAuthenticated } = auth
 
 const baseEmailPassword = setupEmailPassword(auth, {
@@ -550,7 +544,7 @@ export const signInWithEmailPassword: RegisteredMutation<
             componentPath: 'authPassword',
             userId: lookup.userId,
             onSignInHandle,
-            ...TTL_CONFIG,
+            ...AUTH_TTL_CONFIG,
           },
         )
         return { status: 'complete', tokens }
@@ -602,7 +596,7 @@ export const signInWithEmailPassword: RegisteredMutation<
         componentPath: 'auth',
         userId: legacy.userId,
         onSignInHandle,
-        ...TTL_CONFIG,
+        ...AUTH_TTL_CONFIG,
       },
     )
     return { status: 'complete', tokens }
@@ -1004,7 +998,7 @@ export const completePasswordRecovery: RegisteredMutation<
         componentPath: 'authEmail',
         userId,
         onSignInHandle,
-        ...TTL_CONFIG,
+        ...AUTH_TTL_CONFIG,
       },
     )
 
