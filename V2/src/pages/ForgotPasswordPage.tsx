@@ -31,7 +31,7 @@ export default function ForgotPasswordPage() {
 
   if (submitted) {
     return (
-      <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-4 p-6 text-center">
+      <main className="mx-auto flex w-full flex-1 max-w-sm flex-col justify-center gap-4 p-6 text-center">
         <h1 className="text-2xl font-semibold text-ink-body">
           Tjek din e-mail
         </h1>
@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex w-full flex-1 max-w-sm flex-col justify-center gap-6 p-6">
       <h1 className="text-2xl font-semibold text-ink-body">
         Glemt adgangskode
       </h1>

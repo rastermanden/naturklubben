@@ -54,7 +54,7 @@ export const navLinks: readonly NavLinkItem[] = [
 ]
 
 const desktopLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded px-2 py-1 ${
+  `rounded px-2 py-1 whitespace-nowrap ${
     isActive ? 'font-medium text-ink-body' : 'text-ink-muted'
   }`
 
@@ -91,7 +91,7 @@ export function Navbar() {
         Naturklubben
       </Link>
 
-      <nav className="hidden items-center gap-4 md:flex">
+      <nav className="hidden items-center lg:flex lg:gap-1.5 lg:text-sm xl:gap-4 xl:text-base">
         {visibleLinks.map((link) => (
           <NavLink
             key={link.to}
@@ -108,12 +108,12 @@ export function Navbar() {
         {!isAuthenticated && (
           <NavLink
             to="/login"
-            className="rounded px-2 py-1 text-ink-muted underline"
+            className="rounded px-2 py-1 whitespace-nowrap text-ink-muted underline"
           >
             Log ind
           </NavLink>
         )}
-        <InstallAppButton className="rounded border border-line-strong px-3 py-1 text-ink-muted" />
+        <InstallAppButton className="rounded border border-line-strong px-3 py-1 whitespace-nowrap text-ink-muted" />
       </nav>
 
       <button
@@ -122,7 +122,7 @@ export function Navbar() {
         onClick={() => setMenuOpen(true)}
         aria-label="Åbn menu"
         aria-expanded={menuOpen}
-        className="flex h-11 w-11 items-center justify-center rounded text-ink-body md:hidden"
+        className="flex h-11 w-11 items-center justify-center rounded text-ink-body lg:hidden"
       >
         <svg
           width="24"

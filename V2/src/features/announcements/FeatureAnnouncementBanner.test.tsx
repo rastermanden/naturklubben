@@ -244,6 +244,15 @@ describe('FeatureAnnouncementBanner', () => {
     expect(mocks.requestDelivery).toHaveBeenCalledTimes(1)
   })
 
+  it('skjuler notifikationen på /admin/chat, så admin-chatten også beholder skærmhøjden', () => {
+    renderBanner('/admin/chat')
+
+    expect(
+      screen.queryByRole('complementary', { name: 'Nyt i appen' }),
+    ).toBeNull()
+    expect(mocks.requestDelivery).toHaveBeenCalledTimes(1)
+  })
+
   it('skjuler notifikationen mens nyheder hentes så intet blinker forbi', () => {
     mocks.announcements = undefined
     renderBanner('/')

@@ -22,7 +22,7 @@ export function FeatureAnnouncementBanner() {
   // På Nyheder-siden ser medlemmet allerede hele listen.
   if (path === '/nyheder') return null
   // Chatten fylder præcis skærmen, så notifikationen ville æde beskedlisten.
-  if (path === '/chat') return null
+  if (path === '/chat' || path === '/admin/chat') return null
 
   async function handleDismiss() {
     if (isDismissing) return
