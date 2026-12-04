@@ -93,7 +93,7 @@ export function AllowedEmailsSection() {
             key={row.email}
             className="flex items-center justify-between gap-3 rounded border border-line px-3 py-2"
           >
-            <span>
+            <span className="min-w-0 flex-1 break-all">
               <span className="block text-ink">{row.email}</span>
               {row.note && (
                 <span className="text-sm text-ink-subtle">{row.note}</span>
@@ -104,7 +104,7 @@ export function AllowedEmailsSection() {
               onClick={() =>
                 void remove({ email: row.email }).catch(() => undefined)
               }
-              className="min-h-11 text-sm text-danger"
+              className="min-h-11 shrink-0 px-3 text-sm text-danger"
             >
               Fjern
             </button>

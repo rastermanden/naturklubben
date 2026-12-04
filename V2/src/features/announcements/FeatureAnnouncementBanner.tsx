@@ -38,7 +38,7 @@ export function FeatureAnnouncementBanner() {
   return (
     <aside
       aria-labelledby="feature-announcement-heading"
-      className="mx-4 mt-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-sunken px-4 py-3"
+      className="mx-4 mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3"
     >
       <div className="min-w-0">
         <h2

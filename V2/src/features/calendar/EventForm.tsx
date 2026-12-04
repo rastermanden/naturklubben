@@ -93,13 +93,23 @@ export function EventForm({
       aria-modal="true"
       aria-labelledby="event-form-title"
     >
-      <div className="max-h-[95svh] w-full overflow-y-auto rounded-t-xl bg-surface p-6 shadow-xl sm:max-w-lg sm:rounded-xl">
-        <h2
-          id="event-form-title"
-          className="mb-5 text-xl font-semibold text-ink-body"
-        >
-          {event ? 'Redigér begivenhed' : 'Ny begivenhed'}
-        </h2>
+      <div className="max-h-[95dvh] w-full overflow-y-auto rounded-t-xl bg-surface px-6 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl sm:max-w-lg sm:rounded-xl">
+        <div className="sticky top-0 z-10 -mx-6 mb-3 flex items-start justify-between gap-4 bg-surface px-6 pt-6 pb-2">
+          <h2
+            id="event-form-title"
+            className="text-xl font-semibold text-ink-body"
+          >
+            {event ? 'Redigér begivenhed' : 'Ny begivenhed'}
+          </h2>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Luk"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-2xl text-ink-body"
+          >
+            ×
+          </button>
+        </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1 text-sm text-ink-body">

@@ -191,8 +191,8 @@ function EventDetails({
       aria-modal="true"
       aria-labelledby="event-title"
     >
-      <article className="max-h-[90vh] w-full overflow-y-auto rounded-t-xl bg-surface p-6 shadow-xl sm:max-w-lg sm:rounded-xl">
-        <div className="flex items-start justify-between gap-4">
+      <article className="max-h-[90dvh] w-full overflow-y-auto rounded-t-xl bg-surface px-6 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl sm:max-w-lg sm:rounded-xl">
+        <div className="sticky top-0 z-10 -mx-6 flex items-start justify-between gap-4 bg-surface px-6 pt-6 pb-2">
           <h2 id="event-title" className="text-xl font-semibold text-ink-body">
             {event.title}
             {event.isPublic && <PublicBadge className="ml-2 align-middle" />}
@@ -334,6 +334,8 @@ function CalendarPage() {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   const [editing, setEditing] = useState<CalendarEvent | 'new' | null>(null)
   const [showPast, setShowPast] = useState(false)
+  // Kun på tablets (md til lg): liste er standard, måned er ét tryk væk.
+  const [tabletMonth, setTabletMonth] = useState(false)
   const [subscribeOpen, setSubscribeOpen] = useState(false)
   const [mutationError, setMutationError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -466,7 +468,37 @@ function CalendarPage() {
 
       {upcomingQuery !== undefined && (
         <>
-          <section className="hidden md:block" aria-label="Månedsvisning">
+          <div
+            role="group"
+            aria-label="Visning af kalenderen"
+            className="mb-4 hidden gap-1 self-start rounded-lg border border-line-strong bg-surface p-1 md:inline-flex lg:hidden"
+          >
+            {(
+              [
+                [false, 'Liste'],
+                [true, 'Måned'],
+              ] as const
+            ).map(([month, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={tabletMonth === month}
+                onClick={() => setTabletMonth(month)}
+                className={`min-h-11 rounded px-4 text-sm font-medium ${
+                  tabletMonth === month
+                    ? 'bg-accent-soft text-white'
+                    : 'text-ink-muted hover:text-ink-body'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <section
+            className={tabletMonth ? 'hidden md:block' : 'hidden lg:block'}
+            aria-label="Månedsvisning"
+          >
             <div className="mb-4 flex items-center justify-between">
               <button
                 type="button"
@@ -528,7 +560,10 @@ function CalendarPage() {
             </div>
           </section>
 
-          <section className="md:hidden" aria-label="Kommende begivenheder">
+          <section
+            className={tabletMonth ? 'md:hidden' : 'lg:hidden'}
+            aria-label="Kommende begivenheder"
+          >
             <h2 className="sr-only">Kommende begivenheder</h2>
             {upcoming.length === 0 ? (
               <p className="rounded bg-surface-sunken p-5 text-ink-muted">
@@ -551,7 +586,7 @@ function CalendarPage() {
           </section>
 
           <section
-            className="mt-8 md:hidden"
+            className={`mt-8 ${tabletMonth ? 'md:hidden' : 'lg:hidden'}`}
             aria-labelledby="past-events-heading"
           >
             <h2

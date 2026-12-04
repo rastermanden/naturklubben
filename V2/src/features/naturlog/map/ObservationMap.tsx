@@ -67,6 +67,7 @@ export function ObservationMap({
   return (
     <SlippyMapCore
       label="Kort med observationer"
+      className="h-[55svh] max-h-[34rem] min-h-72 rounded-xl border border-line-soft [@media(max-height:500px)]:min-h-56"
       onResize={setSize}
       tileUrl={tileUrl}
       view={view}

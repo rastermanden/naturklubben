@@ -142,7 +142,7 @@ export function EventTasksSection({ eventId }: { eventId: Id<'events'> }) {
           value={newTaskTitle}
           onChange={(event) => setNewTaskTitle(event.target.value)}
           placeholder="Ny opgave…"
-          className="min-h-11 flex-1 rounded border border-line-strong px-3 py-2 text-base"
+          className="min-h-11 min-w-0 flex-1 rounded border border-line-strong px-3 py-2 text-base"
         />
         <button
           type="submit"

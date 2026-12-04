@@ -143,18 +143,20 @@ export function ActivitiesSection() {
         {activities.map((activity, index) => (
           <li
             key={activity.id}
-            className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-4 py-3"
+            className="flex flex-col gap-3 rounded-lg border border-line px-4 py-3 sm:flex-row sm:items-center"
           >
-            <ActivityIcon name={activity.icon} size="sm" />
-            <div className="min-w-0 flex-1">
-              <p className="text-ink">{activity.title}</p>
-              <p className="truncate text-sm text-ink-subtle">
-                {activity.description}
-              </p>
-              <p className="text-xs text-ink-subtle">
-                Ikon: {activityIconLabel(activity.icon)}
-                {activity.linkLabel && ` · Link: ${activity.linkLabel}`}
-              </p>
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <ActivityIcon name={activity.icon} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="text-ink">{activity.title}</p>
+                <p className="truncate text-sm text-ink-subtle">
+                  {activity.description}
+                </p>
+                <p className="text-xs text-ink-subtle">
+                  Ikon: {activityIconLabel(activity.icon)}
+                  {activity.linkLabel && ` · Link: ${activity.linkLabel}`}
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -162,7 +164,7 @@ export function ActivitiesSection() {
                 onClick={() => void handleMove(activity, 'up')}
                 disabled={busy || index === 0}
                 aria-label={`Flyt ${activity.title} op`}
-                className="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-muted disabled:opacity-50"
+                className="min-h-11 min-w-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-muted disabled:opacity-50"
               >
                 <span aria-hidden="true">&#8593;</span>
               </button>
@@ -171,7 +173,7 @@ export function ActivitiesSection() {
                 onClick={() => void handleMove(activity, 'down')}
                 disabled={busy || index === activities.length - 1}
                 aria-label={`Flyt ${activity.title} ned`}
-                className="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-muted disabled:opacity-50"
+                className="min-h-11 min-w-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-muted disabled:opacity-50"
               >
                 <span aria-hidden="true">&#8595;</span>
               </button>

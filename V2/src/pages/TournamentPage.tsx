@@ -222,7 +222,7 @@ export default function TournamentPage() {
           <button
             type="button"
             onClick={() => setViewingId(undefined)}
-            className="text-sm text-accent-soft underline"
+            className="inline-flex min-h-11 items-center text-sm text-accent-soft underline"
           >
             ← Alle turneringer
           </button>

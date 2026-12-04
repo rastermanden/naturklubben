@@ -33,7 +33,7 @@ export function PronounsReminder() {
   return (
     <aside
       aria-labelledby="pronouns-reminder-heading"
-      className="mx-4 mt-4 shrink-0 rounded-xl border border-line bg-surface-sunken p-4"
+      className="mx-4 mt-2 shrink-0 rounded-xl border border-line bg-surface-sunken p-3 sm:mt-4 sm:p-4"
     >
       <h2 id="pronouns-reminder-heading" className="font-medium text-ink">
         Hvad er dine pronominer?

@@ -161,7 +161,7 @@ export default function NaturlogPage() {
             role="tab"
             aria-selected={tab === value}
             onClick={() => setTab(value)}
-            className={`rounded px-3 py-1.5 text-sm font-medium ${
+            className={`min-h-11 rounded px-3 py-1.5 text-sm font-medium ${
               tab === value
                 ? 'bg-accent-soft text-white'
                 : 'text-ink-muted hover:text-ink-body'
@@ -183,7 +183,7 @@ export default function NaturlogPage() {
                 event.target.value === '' ? 'alle' : Number(event.target.value),
               )
             }
-            className="rounded border border-line-strong bg-surface px-2 py-1.5 text-ink"
+            className="min-h-11 rounded border border-line-strong bg-surface px-2 py-1.5 text-ink"
           >
             <option value="">Alle år</option>
             {years.map((value) => (

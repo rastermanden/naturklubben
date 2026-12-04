@@ -63,7 +63,7 @@ export function AdminTabs({
     <div
       role="tablist"
       aria-label="Admin-sektioner"
-      className="flex flex-wrap gap-x-1"
+      className="flex flex-wrap gap-2"
     >
       {ADMIN_TABS.map((tab) => {
         const selected = tab.id === activeTab
@@ -88,8 +88,8 @@ export function AdminTabs({
             onKeyDown={handleKeyDown}
             className={
               selected
-                ? 'flex min-h-11 shrink-0 items-center gap-2 rounded-t-lg border-b-2 border-accent px-3 py-2 font-medium text-ink-body'
-                : 'flex min-h-11 shrink-0 items-center gap-2 rounded-t-lg border-b-2 border-transparent px-3 py-2 text-ink-subtle hover:text-ink-body'
+                ? 'flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-surface-raised px-4 py-2 font-medium text-ink-body ring-2 ring-accent'
+                : 'flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line px-4 py-2 text-ink-subtle hover:text-ink-body'
             }
           >
             {tab.label}

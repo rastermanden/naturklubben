@@ -46,7 +46,7 @@ export function BracketView({ matches, nameFor }: BracketViewProps) {
 
   return (
     <div className="overflow-x-auto">
-      <div className="flex min-w-max items-stretch gap-6 p-1">
+      <div className="flex min-w-max items-stretch gap-6 px-4 py-1">
         {rounds.map((round) => {
           const roundMatches = matches
             .filter((match) => match.round === round)
