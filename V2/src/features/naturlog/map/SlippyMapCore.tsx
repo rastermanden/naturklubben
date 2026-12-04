@@ -329,7 +329,7 @@ export function SlippyMapCore({
                   ),
                 )
               }}
-              className="flex h-9 w-9 items-center justify-center text-lg font-semibold text-ink-body hover:bg-surface-raised"
+              className="flex h-11 min-h-11 w-11 min-w-11 items-center justify-center text-lg font-semibold text-ink-body hover:bg-surface-raised"
             >
               {button.delta > 0 ? '+' : '−'}
             </button>

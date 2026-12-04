@@ -34,18 +34,15 @@ export function FeatureNotificationPreference() {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          id="feature-notifications-enabled"
-          type="checkbox"
-          checked={enabled}
-          disabled={saving}
-          onChange={(event) => void toggle(event.target.checked)}
-          className="h-5 w-5 rounded border-line-strong text-ink-muted disabled:opacity-50"
-        />
-        <label
-          htmlFor="feature-notifications-enabled"
-          className="text-sm text-ink-body"
-        >
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-body">
+          <input
+            id="feature-notifications-enabled"
+            type="checkbox"
+            checked={enabled}
+            disabled={saving}
+            onChange={(event) => void toggle(event.target.checked)}
+            className="h-5 w-5 rounded border-line-strong text-ink-muted disabled:opacity-50"
+          />
           Send mig også nyhederne som en notifikation
         </label>
         {saving && (

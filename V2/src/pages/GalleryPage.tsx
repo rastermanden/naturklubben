@@ -534,7 +534,7 @@ function GalleryPage() {
       : null
 
   return (
-    <section className="space-y-6">
+    <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
       <div>
         <h1 className="text-2xl font-semibold text-ink">Billeder</h1>
         <p className="mt-1 text-ink-muted">
@@ -1028,7 +1028,7 @@ function GalleryPage() {
           actionError={actionError}
         />
       )}
-    </section>
+    </main>
   )
 }
 

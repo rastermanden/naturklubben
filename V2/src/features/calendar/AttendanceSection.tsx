@@ -105,7 +105,7 @@ function MissingResponses({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="text-sm font-medium text-ink-muted underline"
+        className="min-h-11 text-sm font-medium text-ink-muted underline"
       >
         Hvem mangler at svare?
       </button>

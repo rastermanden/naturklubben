@@ -41,8 +41,8 @@ export function SubscribeDialog({
       aria-modal="true"
       aria-labelledby="subscribe-title"
     >
-      <article className="max-h-[90vh] w-full overflow-y-auto rounded-t-xl bg-surface p-6 shadow-xl sm:max-w-lg sm:rounded-xl">
-        <div className="flex items-start justify-between gap-4">
+      <article className="max-h-[90dvh] w-full overflow-y-auto rounded-t-xl bg-surface px-6 pt-0 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-xl sm:max-w-lg sm:rounded-xl">
+        <div className="sticky top-0 z-10 -mx-6 flex items-start justify-between gap-4 bg-surface px-6 pt-6 pb-2">
           <h2
             id="subscribe-title"
             className="text-xl font-semibold text-ink-body"

@@ -348,7 +348,7 @@ function PollCard({
         <button
           type="button"
           onClick={onDelete}
-          className="text-sm text-danger"
+          className="min-h-11 min-w-11 px-3 text-sm text-danger"
         >
           Slet
         </button>
