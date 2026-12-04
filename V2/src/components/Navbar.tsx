@@ -85,7 +85,11 @@ export function Navbar() {
   return (
     <header
       className="sticky top-0 z-30 flex shrink-0 items-center justify-between border-b border-line-soft bg-surface px-4 py-3"
-      style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+      style={{
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+        paddingLeft: 'max(1rem, env(safe-area-inset-left))',
+        paddingRight: 'max(1rem, env(safe-area-inset-right))',
+      }}
     >
       <Link to="/" className="text-lg font-semibold text-ink-body">
         Naturklubben

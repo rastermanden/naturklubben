@@ -245,7 +245,7 @@ describe('FeatureAnnouncementBanner', () => {
   })
 
   it('skjuler notifikationen på /admin/chat, så admin-chatten også beholder skærmhøjden', () => {
-    renderBanner('/admin/chat')
+    renderBanner('/admin/chat/')
 
     expect(
       screen.queryByRole('complementary', { name: 'Nyt i appen' }),

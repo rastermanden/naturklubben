@@ -8,6 +8,7 @@ import { AppErrorBoundary } from './AppErrorBoundary'
 import { Footer } from './Footer'
 import { Navbar } from './Navbar'
 import { RouteNavigation } from './RouteNavigation'
+import { isChatPath } from '../lib/isChatPath'
 
 /**
  * Samme ramme som den nuværende app: header, indhold i sidernes egen bredde,
@@ -16,8 +17,7 @@ import { RouteNavigation } from './RouteNavigation'
 export function Layout() {
   const { isAuthenticated } = useConvexAuth()
   const { pathname } = useLocation()
-  const keepsContentInViewport =
-    pathname === '/chat' || pathname === '/admin/chat'
+  const keepsContentInViewport = isChatPath(pathname)
 
   return (
     <div
@@ -40,6 +40,10 @@ export function Layout() {
         className={`flex flex-1 flex-col ${
           keepsContentInViewport ? 'min-h-0 overflow-hidden' : ''
         }`}
+        style={{
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
       >
         <AppErrorBoundary>
           <FeatureAnnouncementBanner />
