@@ -43,11 +43,11 @@ export function FeatureAnnouncementBanner() {
       <div className="min-w-0 flex-1 text-sm">
         <h2
           id="feature-announcement-heading"
-          className="inline font-semibold text-ink-body"
+          className="block font-semibold text-ink-body sm:inline"
         >
           Nyt i appen
         </h2>
-        <p className="ml-1 inline text-ink-muted">
+        <p className="inline text-ink-muted sm:ml-1">
           {unread.length === 1
             ? 'Der er 1 nyhed, du ikke har set.'
             : `Der er ${unread.length} nyheder, du ikke har set.`}
@@ -55,7 +55,7 @@ export function FeatureAnnouncementBanner() {
       </div>
       <Link
         to="/nyheder"
-        className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-accent bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"
+        className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-accent bg-accent px-3 text-sm font-medium text-white hover:bg-accent-hover"
       >
         Se nyheder
       </Link>
@@ -64,7 +64,7 @@ export function FeatureAnnouncementBanner() {
         onClick={() => void handleDismiss()}
         disabled={isDismissing}
         aria-label="Luk notifikation om nyt i appen"
-        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-line-strong px-3 text-sm font-medium text-ink-body hover:bg-surface-raised disabled:opacity-50"
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-line-strong px-1 text-sm font-medium text-ink-body hover:bg-surface-raised disabled:opacity-50"
       >
         Luk
       </button>
