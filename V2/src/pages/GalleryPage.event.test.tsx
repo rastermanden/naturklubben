@@ -133,6 +133,26 @@ function picker() {
 beforeEach(() => enqueue.mockClear())
 afterEach(cleanup)
 
+describe('GalleryPage: upload bag én knap på telefon', () => {
+  it('lukker uploadformularen som standard og åbner den med knappen', () => {
+    renderGallery()
+
+    const button = screen.getByRole('button', { name: 'Upload billeder' })
+    const panel = document.getElementById('gallery-upload-panel')!
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(panel.className).toContain('hidden sm:flex')
+
+    fireEvent.click(button)
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Skjul upload' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true')
+    expect(panel.className).not.toContain('hidden')
+  })
+})
+
 describe('GalleryPage: knyt billeder til en begivenhed', () => {
   it('sender den valgte begivenhed med uploaden', () => {
     renderGallery()

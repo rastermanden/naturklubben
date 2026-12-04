@@ -149,6 +149,7 @@ function GalleryPage() {
   const [noticeScrollSeq, setNoticeScrollSeq] = useState(0)
   const [actionError, setActionError] = useState<string | null>(null)
   const [dragActive, setDragActive] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState(false)
   const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
   const [revokingPhotoId, setRevokingPhotoId] = useState<string | null>(null)
@@ -526,6 +527,16 @@ function GalleryPage() {
     }
   }
 
+  // På telefonen ligger uploadformularen bag en knap, så billederne står øverst.
+  // Den holdes åben, mens noget er undervejs, så fejl og status ikke skjules.
+  const uploadPanelOpen =
+    uploadOpen ||
+    formError !== null ||
+    compressionErrors.length > 0 ||
+    compressionNotices.length > 0 ||
+    videoCompression.jobs.length > 0 ||
+    upload.items.length > 0
+
   const positionLabel =
     activeIndex >= 0
       ? `${activePhoto?.mediaKind === 'video' ? 'Video' : 'Billede'} ${
@@ -534,7 +545,7 @@ function GalleryPage() {
       : null
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6">
       <div>
         <h1 className="text-2xl font-semibold text-ink">Billeder</h1>
         <p className="mt-1 text-ink-muted">
@@ -542,14 +553,25 @@ function GalleryPage() {
         </p>
       </div>
 
+      <button
+        type="button"
+        aria-expanded={uploadPanelOpen}
+        aria-controls="gallery-upload-panel"
+        onClick={() => setUploadOpen((open) => !open)}
+        className="min-h-11 self-start rounded-lg bg-accent px-5 py-2 text-white sm:hidden"
+      >
+        {uploadPanelOpen ? 'Skjul upload' : 'Upload billeder'}
+      </button>
+
       <div
+        id="gallery-upload-panel"
         onDragOver={(event) => {
           event.preventDefault()
           setDragActive(true)
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`flex flex-col gap-3 rounded-lg border-2 border-dashed p-4 ${
+        className={`${uploadPanelOpen ? 'flex' : 'hidden sm:flex'} flex-col gap-3 rounded-lg border-2 border-dashed p-4 ${
           dragActive
             ? 'border-accent-soft bg-surface-sunken'
             : 'border-line bg-surface'
