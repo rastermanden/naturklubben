@@ -108,7 +108,7 @@ export default function LoginPage() {
   return (
     <main
       aria-busy={isLoading ? 'true' : undefined}
-      className="mx-auto flex min-h-svh max-w-sm flex-col justify-center gap-6 p-6"
+      className="mx-auto flex w-full flex-1 max-w-sm flex-col justify-center gap-6 p-6"
     >
       <h1 id="login-heading" className="text-2xl font-semibold text-ink-body">
         Log ind

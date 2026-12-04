@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { isChatPath } from '../../lib/isChatPath'
 import { useCurrentProfile } from '../auth/useCurrentProfile'
 import { hasAnsweredPronouns } from './pronouns'
 import {
@@ -21,7 +22,7 @@ export function PronounsReminder() {
     !userId ||
     pathname === '/profil' ||
     // Chatten fylder præcis skærmen, så påmindelsen ville æde beskedlisten.
-    pathname === '/chat' ||
+    isChatPath(pathname) ||
     snoozed ||
     isPronounsReminderSnoozed(userId)
   ) {

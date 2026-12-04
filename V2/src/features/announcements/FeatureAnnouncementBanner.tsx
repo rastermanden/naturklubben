@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { isChatPath } from '../../lib/isChatPath'
 import { useFeatureAnnouncements } from './useFeatureAnnouncements'
 
 /**
@@ -22,7 +23,7 @@ export function FeatureAnnouncementBanner() {
   // På Nyheder-siden ser medlemmet allerede hele listen.
   if (path === '/nyheder') return null
   // Chatten fylder præcis skærmen, så notifikationen ville æde beskedlisten.
-  if (path === '/chat') return null
+  if (isChatPath(path)) return null
 
   async function handleDismiss() {
     if (isDismissing) return

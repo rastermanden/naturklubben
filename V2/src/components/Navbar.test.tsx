@@ -64,4 +64,22 @@ describe('Navbar', () => {
     const link = within(menu).getByRole('link', { name: 'Admin-chat' })
     expect(link.getAttribute('href')).toBe('/admin/chat')
   })
+
+  it('viser vandret navigation først fra 1024 px og aldrig med linjeskift i punkterne', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Navbar />
+      </MemoryRouter>,
+    )
+    const nav = container.querySelector('nav')
+    expect(nav?.className).toContain('lg:flex')
+    expect(nav?.className).not.toContain('md:flex')
+    const links = within(nav as HTMLElement).getAllByRole('link')
+    expect(links).toHaveLength(navLinks.length)
+    for (const link of links)
+      expect(link.className).toContain('whitespace-nowrap')
+    expect(
+      screen.getByRole('button', { name: 'Åbn menu' }).className,
+    ).toContain('lg:hidden')
+  })
 })

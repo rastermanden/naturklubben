@@ -13,7 +13,10 @@ interface BurgerMenuProps {
 }
 
 /**
- * Skuffemenuen på smalle skærme.
+ * Skuffemenuen under 1024 px.
+ *
+ * Hele panelet ruller som ét, så alle punkter og temavælgeren kan nås på
+ * lave skærme (liggende telefon).
  *
  * Fokus flyttes ind i panelet, når det åbner, og tilbage til hamburgerknappen,
  * når det lukker. Escape lukker. Der er bevidst ingen fuld fokusfælde: den
@@ -53,7 +56,7 @@ export function BurgerMenu({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 z-40 bg-black/40 md:hidden"
+        className="fixed inset-0 z-40 bg-black/40 lg:hidden"
       />
 
       <div
@@ -62,7 +65,7 @@ export function BurgerMenu({
         aria-modal="true"
         aria-label="Navigation"
         tabIndex={-1}
-        className="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-2 overflow-y-auto overscroll-contain bg-surface p-4 shadow-xl md:hidden"
+        className="fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-2 overflow-y-auto overscroll-contain bg-surface p-4 shadow-xl lg:hidden"
         style={{
           paddingTop: 'max(1rem, env(safe-area-inset-top))',
           paddingRight: 'max(1rem, env(safe-area-inset-right))',
@@ -80,10 +83,7 @@ export function BurgerMenu({
           </button>
         </div>
 
-        <nav
-          aria-label="Menupunkter"
-          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain"
-        >
+        <nav aria-label="Menupunkter" className="flex flex-1 flex-col gap-0.5">
           {links.map((link) => (
             <NavLink
               key={link.to}

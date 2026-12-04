@@ -64,7 +64,7 @@ function ProbationApplicationPage() {
 
   if (submitted) {
     return (
-      <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-4 p-6 text-center">
+      <main className="mx-auto flex w-full flex-1 max-w-xl flex-col justify-center gap-4 p-6 text-center">
         <h1 className="text-2xl font-semibold text-ink-body">
           Ansøgning modtaget
         </h1>
@@ -80,7 +80,7 @@ function ProbationApplicationPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-xl flex-col justify-center gap-6 p-6">
+    <main className="mx-auto flex w-full flex-1 max-w-xl flex-col justify-center gap-6 p-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold text-ink-body">
           Ansøg om prøvemedlemskab

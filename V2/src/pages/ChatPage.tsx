@@ -525,16 +525,25 @@ function ChatRoomView({
         <div className="fixed inset-0 z-40 bg-app" aria-hidden="true" />
       )}
       <section
-        className={`mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-hidden p-4 sm:gap-4 sm:p-6 ${
+        style={
+          isFullscreen
+            ? {
+                paddingTop: 'max(1rem, env(safe-area-inset-top))',
+                paddingLeft: 'max(1rem, env(safe-area-inset-left))',
+                paddingRight: 'max(1rem, env(safe-area-inset-right))',
+              }
+            : undefined
+        }
+        className={`mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col gap-3 overflow-hidden p-4 sm:gap-4 sm:p-6 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:py-2 ${
           isFullscreen ? 'fixed inset-0 z-50' : ''
         }`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-2">
-          <div className="min-w-0">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-2 gap-y-3 sm:gap-y-4 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:items-center [@media(max-height:500px)]:gap-y-0">
+          <div className="min-w-0 flex-1 [@media(max-height:500px)]:flex-none">
             <h1 className="text-xl font-semibold text-ink-body sm:text-2xl">
               {room === 'admin' ? 'Admin-chat' : 'Chat'}
             </h1>
-            <p className="text-sm text-ink-subtle">
+            <p className="text-sm text-ink-subtle [@media(max-height:500px)]:hidden">
               {room === 'admin'
                 ? 'Kun synlig for administratorer.'
                 : 'Fælles snak for alle medlemmer.'}
@@ -543,7 +552,7 @@ function ChatRoomView({
                 : ''}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 [@media(max-height:500px)]:order-3">
             <button
               type="button"
               onClick={() => setToolsOpen((open) => !open)}
@@ -568,19 +577,18 @@ function ChatRoomView({
               <span aria-hidden="true">{isFullscreen ? '⤡' : '⤢'}</span>
             </button>
           </div>
+          {onlineMembers.length > 0 && (
+            <div className="order-last basis-full [@media(max-height:500px)]:order-2 [@media(max-height:500px)]:min-w-0 [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:basis-0 [@media(max-height:500px)]:overflow-hidden">
+              <OnlineMembers members={onlineMembers} />
+            </div>
+          )}
         </div>
-
-        {onlineMembers.length > 0 && (
-          <div className="shrink-0">
-            <OnlineMembers members={onlineMembers} />
-          </div>
-        )}
 
         <div
           id="chat-tools"
           className={`${toolsOpen ? 'flex' : 'hidden'} shrink-0 flex-col gap-3`}
         >
-          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end [@media(max-height:500px)]:max-h-[25dvh] [@media(max-height:500px)]:overflow-y-auto">
             <NotificationToggle />
             <ChatNotificationPreference />
           </div>
@@ -598,7 +606,7 @@ function ChatRoomView({
               className="min-h-11 w-full rounded-lg border border-line-strong px-4 py-2 text-ink"
             />
             {searchTerm.trim() && (
-              <div className="absolute z-10 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-lg">
+              <div className="absolute z-10 mt-1 max-h-80 w-full overflow-y-auto [@media(max-height:500px)]:max-h-[38dvh] rounded-lg border border-line bg-surface p-2 shadow-lg">
                 {search.isSearching && (
                   <p role="status" className="p-3 text-ink-subtle">
                     Søger…
@@ -693,13 +701,13 @@ function ChatRoomView({
         )}
 
         {chat.isFirstLoad && (
-          <p role="status" className="py-12 text-center text-ink-subtle">
+          <p role="status" className="flex-1 py-12 text-center text-ink-subtle">
             Henter beskeder…
           </p>
         )}
 
         {!chat.isFirstLoad && (
-          <div className="relative min-h-48 flex-1">
+          <div className="relative min-h-0 flex-1 [@media(min-height:560px)]:min-h-48">
             <ul
               ref={listRef}
               onScroll={handleScroll}
@@ -814,7 +822,11 @@ function ChatRoomView({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex shrink-0 flex-col gap-2">
+        <form
+          onSubmit={handleSubmit}
+          className="flex shrink-0 flex-col gap-2"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
           {chat.isOffline && (
             <p
               role="status"
