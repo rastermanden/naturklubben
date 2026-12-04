@@ -39,6 +39,7 @@ export const gameIdValidator = v.union(
   v.literal('kabale'),
   v.literal('boble'),
   v.literal('bral'),
+  v.literal('hornfisk'),
 )
 
 export const communityTables = {

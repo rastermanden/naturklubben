@@ -32,6 +32,7 @@ export const spaIndexPaths = [
   'spil/bobler',
   'spil/bral',
   'spil/fugletraek',
+  'spil/hornfisk',
   'spil/kabale',
   'spil/kaper',
   'spil/naturquiz',

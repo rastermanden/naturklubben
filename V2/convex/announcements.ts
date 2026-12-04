@@ -249,6 +249,12 @@ export const ANNOUNCEMENTS = [
     path: 'spil/bral',
   },
   {
+    slug: 'spil-hornfisketur',
+    title: 'Nyt spil: Hornfisketur',
+    body: 'Kast blinket, vent på bidet, og giv tilslag i rette øjeblik. Hornfiskens næb er hårdt. Fang så mange gram som muligt på et minut.',
+    path: 'spil/hornfisk',
+  },
+  {
     slug: 'galleri-knyt-til-begivenhed',
     title: 'Vælg turen, når du lægger billeder op',
     body: 'Når du lægger billeder op under Billeder, kan du nu vælge, hvilken tur de hører til. Så lander de i turens album med det samme -- også hvis der ikke er lagt billeder op fra turen før. Vælger du ingen tur, havner de som før under "Uden begivenhed".',

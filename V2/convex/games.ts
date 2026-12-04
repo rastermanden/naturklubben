@@ -4,6 +4,7 @@ import type { Doc } from './_generated/dataModel'
 import { gameIdValidator } from './tables/community'
 import { requireProfile, requireWritableProfile } from './authz'
 import { bralScoreIsPlausible } from './bralRules'
+import { hornfiskScoreIsPlausible } from './hornfiskRules'
 
 /**
  * Spillenes resultatliste. Convex-udgaven af `game_scores` fra den gamle app
@@ -139,6 +140,11 @@ function validateScore(
       // En Bral (1) og Ti Bral (10), partiet varer præcis et minut, og det
       // har et loft over antal mønter.
       plausible = bralScoreIsPlausible(score, lines, level, durationSeconds)
+      break
+    case 'hornfisk':
+      // `lines` er landede fisk, `level` er altid 1, `score` er gram (150-900
+      // pr. fisk), og partiet varer præcis et minut med et loft over fisk.
+      plausible = hornfiskScoreIsPlausible(score, lines, level, durationSeconds)
       break
   }
 
