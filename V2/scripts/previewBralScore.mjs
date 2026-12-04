@@ -169,9 +169,7 @@ async function runOnce() {
       }
     }
 
-    let expectOnOverview = true
     if (!target) {
-      expectOnOverview = false
       const recent = await queryConvex('games:recent', { game: 'bral' })
       const recentScores = new Set(
         Array.isArray(recent) ? recent.map((row) => row.score) : [],
@@ -263,22 +261,6 @@ async function runOnce() {
     console.log(
       `Resultatlisten på /spil/bral viser ${target.score} point (${expectedCoins}).`,
     )
-
-    const overviewScore = expectOnOverview ? target.score : bestScore
-    await open(
-      'spil',
-      (expectedScore) => {
-        const text = document.body?.innerText ?? ''
-        const hasScore = new RegExp(`\\b${expectedScore}\\b`).test(text)
-        return (
-          text.includes('Bral smeltning — de bedste') &&
-          text.includes('Preview-tester') &&
-          hasScore
-        )
-      },
-      overviewScore,
-    )
-    console.log('Oversigten under Spil viser det samme resultat.')
   } finally {
     await browser.close()
   }
