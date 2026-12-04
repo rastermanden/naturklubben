@@ -5,9 +5,12 @@ import { TetrisGame } from '../features/games/tetris/TetrisGame'
 
 export default function TetrisPage() {
   return (
-    <div className="flex flex-col gap-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:gap-6 sm:p-6">
       <div className="flex flex-col gap-1">
-        <Link to="/spil" className="text-sm text-ink-muted underline">
+        <Link
+          to="/spil"
+          className="inline-flex min-h-11 items-center text-sm text-ink-muted underline"
+        >
           ← Spil
         </Link>
         <h1 className="text-2xl font-semibold text-ink-body">Tetris</h1>
@@ -17,6 +20,6 @@ export default function TetrisPage() {
 
       <Leaderboard game="tetris" heading="Resultatliste" />
       <RecentScores game="tetris" />
-    </div>
+    </main>
   )
 }

@@ -104,7 +104,7 @@ export function FugletraekGame() {
         <StatTile label="Tid" value={idle ? '–' : formatDuration(elapsed)} />
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-line-soft bg-surface p-3">
+      <div className="relative mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-line-soft bg-surface p-3">
         <div
           aria-hidden={state.status !== 'running'}
           role="group"
@@ -141,7 +141,7 @@ export function FugletraekGame() {
         </div>
 
         {state.status !== 'running' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-black/65 p-4 text-center text-white">
+          <div className="absolute inset-0 flex flex-col items-center gap-3 overflow-auto bg-black/65 [&>*:first-child]:mt-auto [&>*:last-child]:mb-auto p-4 text-center text-white">
             {idle && (
               <>
                 <p className="text-xl font-semibold">Vælg et bræt</p>

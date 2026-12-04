@@ -78,92 +78,103 @@ export function TetrisGame() {
         <StatTile label="Tid" value={formatDuration(seconds)} />
       </div>
 
-      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:justify-center">
-        <div
-          {...gestures}
-          className="relative aspect-[1/2] h-[56svh] max-h-[70vh] min-h-64 shrink-0"
-        >
-          <TetrisBoard state={state} />
+      <div className="flex flex-col gap-4 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-start [@media(max-height:500px)]:justify-center">
+        <div className="flex items-start justify-center gap-3 sm:gap-4">
+          <div
+            {...gestures}
+            className="relative aspect-[1/2] h-[38svh] max-h-[70vh] min-h-52 shrink-0 sm:h-[56svh] sm:min-h-64 [@media(max-height:500px)]:h-[64svh] [@media(max-height:500px)]:min-h-40"
+          >
+            <TetrisBoard state={state} />
 
-          {state.status !== 'running' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/65 p-4 text-center text-white">
-              {state.status === 'idle' && (
-                <>
-                  <p className="text-xl font-semibold">Klar?</p>
-                  <p className="max-w-xs text-sm text-white/80">
-                    Fyld rækkerne ud, så forsvinder de. Fire på én gang er en
-                    Tetris.
-                  </p>
-                </>
-              )}
-              {state.status === 'paused' && (
-                <p className="text-xl font-semibold">Pause</p>
-              )}
-              {state.status === 'over' && (
-                <>
-                  <p className="text-xl font-semibold">Spillet er slut</p>
-                  <p className="text-sm text-white/80">
-                    {formatScore(state.score)} point, {state.lines} rækker,
-                    niveau {state.level}.
-                  </p>
-                  {record && state.score > 0 && (
-                    <p className="text-sm font-medium text-warn-ring">
-                      Ny personlig rekord!
+            {state.status !== 'running' && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/65 p-3 text-center text-white">
+                {state.status === 'idle' && (
+                  <>
+                    <p className="text-xl font-semibold">Klar?</p>
+                    <p className="max-w-xs text-sm text-white/80 max-sm:hidden">
+                      Fyld rækkerne ud, så forsvinder de. Fire på én gang er en
+                      Tetris.
                     </p>
-                  )}
-                  {submitScore.isPending && (
-                    <p className="text-sm text-white/80">Gemmer resultatet…</p>
-                  )}
-                  {submitScore.isError && (
-                    <button
-                      type="button"
-                      onClick={saveResult}
-                      className="min-h-11 rounded-lg border border-white/60 px-4 py-2 text-sm"
-                    >
-                      Resultatet blev ikke gemt. Prøv igen
-                    </button>
-                  )}
-                  {submitScore.isSuccess && (
+                  </>
+                )}
+                {state.status === 'paused' && (
+                  <p className="text-xl font-semibold">Pause</p>
+                )}
+                {state.status === 'over' && (
+                  <>
+                    <p className="text-xl font-semibold">Spillet er slut</p>
                     <p className="text-sm text-white/80">
-                      Resultatet er på listen.
+                      {formatScore(state.score)} point, {state.lines} rækker,
+                      niveau {state.level}.
                     </p>
-                  )}
-                </>
-              )}
+                    {record && state.score > 0 && (
+                      <p className="text-sm font-medium text-warn-ring">
+                        Ny personlig rekord!
+                      </p>
+                    )}
+                    {submitScore.isPending && (
+                      <p className="text-sm text-white/80">
+                        Gemmer resultatet…
+                      </p>
+                    )}
+                    {submitScore.isError && (
+                      <button
+                        type="button"
+                        onClick={saveResult}
+                        className="min-h-11 rounded-lg border border-white/60 px-4 py-2 text-sm"
+                      >
+                        Resultatet blev ikke gemt. Prøv igen
+                      </button>
+                    )}
+                    {submitScore.isSuccess && (
+                      <p className="text-sm text-white/80">
+                        Resultatet er på listen.
+                      </p>
+                    )}
+                  </>
+                )}
 
-              <button
-                type="button"
-                onClick={
-                  state.status === 'paused' ? controls.togglePause : startGame
-                }
-                className="min-h-11 rounded-lg bg-white px-5 py-2 font-medium text-ink"
-              >
-                {state.status === 'idle' && 'Start spillet'}
-                {state.status === 'paused' && 'Fortsæt'}
-                {state.status === 'over' && 'Spil igen'}
-              </button>
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={
+                    state.status === 'paused' ? controls.togglePause : startGame
+                  }
+                  className="min-h-11 whitespace-nowrap rounded-lg bg-white px-4 py-2 font-medium text-ink"
+                >
+                  {state.status === 'idle' && 'Start spillet'}
+                  {state.status === 'paused' && 'Fortsæt'}
+                  {state.status === 'over' && 'Spil igen'}
+                </button>
+              </div>
+            )}
+          </div>
 
-        <div className="flex w-full max-w-md flex-col gap-4 sm:w-auto">
-          <div className="flex items-start justify-center gap-3 sm:flex-col sm:items-center">
-            <PiecePreview
-              piece={state.hold}
-              label="Gemt"
-              dimmed={state.holdUsed}
-            />
-            <div className="flex items-start gap-2 sm:flex-col">
-              {Array.from({ length: NEXT_COUNT }, (_, index) => (
-                <PiecePreview
-                  key={index}
-                  piece={state.next[index] ?? null}
-                  label={index === 0 ? 'Næste' : `+${index + 1}`}
-                  size="small"
-                />
-              ))}
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col items-center gap-3">
+              <PiecePreview
+                piece={state.hold}
+                label="Gemt"
+                dimmed={state.holdUsed}
+              />
+              <div className="flex flex-col items-center gap-2">
+                {Array.from({ length: NEXT_COUNT }, (_, index) => (
+                  <div
+                    key={index}
+                    className={index >= 2 ? 'hidden sm:block' : ''}
+                  >
+                    <PiecePreview
+                      piece={state.next[index] ?? null}
+                      label={index === 0 ? 'Næste' : `+${index + 1}`}
+                      size="small"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
+        </div>
+        <div className="mx-auto w-full max-w-md [@media(max-height:500px)]:mx-0 [@media(max-height:500px)]:w-72 [@media(max-height:500px)]:shrink-0">
+          <TouchControls controls={controls} disabled={!playing} />
         </div>
       </div>
 
@@ -176,10 +187,6 @@ export function TetrisGame() {
           ? `Spillet er slut med ${formatScore(state.score)} point.`
           : message}
       </p>
-
-      <div className="mx-auto w-full max-w-md">
-        <TouchControls controls={controls} disabled={!playing} />
-      </div>
 
       <div className="flex flex-wrap items-center justify-center gap-3">
         <button
