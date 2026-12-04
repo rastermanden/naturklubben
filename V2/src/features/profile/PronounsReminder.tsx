@@ -20,6 +20,8 @@ export function PronounsReminder() {
   if (
     !userId ||
     pathname === '/profil' ||
+    // Chatten fylder præcis skærmen, så påmindelsen ville æde beskedlisten.
+    pathname === '/chat' ||
     snoozed ||
     isPronounsReminderSnoozed(userId)
   ) {

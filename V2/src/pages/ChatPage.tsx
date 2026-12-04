@@ -551,7 +551,7 @@ function ChatRoomView({
               aria-controls="chat-tools"
               aria-label="Søgning og notifikationer"
               title="Søgning og notifikationer"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-ink-body sm:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong text-ink-body"
             >
               <span aria-hidden="true">⚙️</span>
             </button>
@@ -578,7 +578,7 @@ function ChatRoomView({
 
         <div
           id="chat-tools"
-          className={`${toolsOpen ? 'flex' : 'hidden'} shrink-0 flex-col gap-3 sm:flex`}
+          className={`${toolsOpen ? 'flex' : 'hidden'} shrink-0 flex-col gap-3`}
         >
           <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <NotificationToggle />
@@ -699,7 +699,7 @@ function ChatRoomView({
         )}
 
         {!chat.isFirstLoad && (
-          <div className="relative min-h-0 flex-1">
+          <div className="relative min-h-48 flex-1">
             <ul
               ref={listRef}
               onScroll={handleScroll}

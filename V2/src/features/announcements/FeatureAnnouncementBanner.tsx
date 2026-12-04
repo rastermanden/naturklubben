@@ -18,8 +18,11 @@ export function FeatureAnnouncementBanner() {
   const [isDismissing, setIsDismissing] = useState(false)
 
   if (isLoading || unread.length === 0) return null
+  const path = pathname.replace(/\/+$/, '').toLowerCase()
   // På Nyheder-siden ser medlemmet allerede hele listen.
-  if (pathname.replace(/\/+$/, '').toLowerCase() === '/nyheder') return null
+  if (path === '/nyheder') return null
+  // Chatten fylder præcis skærmen, så notifikationen ville æde beskedlisten.
+  if (path === '/chat') return null
 
   async function handleDismiss() {
     if (isDismissing) return
