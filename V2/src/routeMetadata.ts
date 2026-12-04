@@ -139,6 +139,11 @@ export const routeMetadata = [
     announcement: 'Bral smeltning indlæst',
   },
   {
+    path: '/spil/hornfisk',
+    documentTitle: 'Hornfisketur | Naturklubben',
+    announcement: 'Hornfisketur indlæst',
+  },
+  {
     path: '/spil/kabale',
     documentTitle: '7-kabale | Naturklubben',
     announcement: '7-kabale indlæst',

@@ -10,6 +10,7 @@ export type GameId =
   | 'kabale'
   | 'boble'
   | 'bral'
+  | 'hornfisk'
 
 /**
  * Et resultat, som det ligger i `gameScores` i Convex.
@@ -27,12 +28,12 @@ export interface GameScore {
   score: number
   /** Ryddede rækker i Tetris, antal træk i Kaptajn Kaper, antal rigtige svar
    *  (ud af 10) i Naturquiz, poster i Stifinderen, vendinger i Fugletræk,
-   *  punkterede modstandere i Boble-spillet, mønter i Bral smeltning;
+   *  punkterede modstandere i Boble-spillet, mønter i Bral smeltning, fisk i Hornfisketur;
    *  0 i 2048. */
   lines: number
   /** Niveau i Tetris, rang i Kaptajn Kaper, baneklasse i Stifinderen,
    *  bræt-klasse i Fugletræk, bane i Boble-spillet; 1 i 2048, Naturquiz og
-   *  Bral smeltning. */
+   *  Bral smeltning og Hornfisketur. */
   level: number
   durationSeconds: number
   createdAt: number

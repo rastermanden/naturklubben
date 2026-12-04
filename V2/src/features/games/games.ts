@@ -1,4 +1,4 @@
-import { formatDuration } from './leaderboard'
+import { formatDuration, formatScore } from './leaderboard'
 import { rankName } from './kaper/engine'
 import { className } from './sti/engine'
 import { className as fugletraekClass } from './fugletraek/engine'
@@ -116,6 +116,16 @@ export const games: readonly GameDefinition[] = [
     symbol: '🪙',
     describeScore: (score) =>
       `${score.lines} ${score.lines === 1 ? 'mønt' : 'mønter'} · ${formatDuration(score.durationSeconds)}`,
+  },
+  {
+    id: 'hornfisk',
+    title: 'Hornfisketur',
+    tagline:
+      'Kast blinket, vent på bidet, giv tilslag i rette øjeblik, og land hornfisken på et minut.',
+    path: '/spil/hornfisk',
+    symbol: '🐟',
+    describeScore: (score) =>
+      `${formatScore(score.score)} g · ${score.lines} fisk · ${formatDuration(score.durationSeconds)}`,
   },
 ]
 
