@@ -71,7 +71,7 @@ function monthCells(month: Date) {
 function PublicBadge({ className = '' }: { className?: string }) {
   return (
     <span
-      className={`inline-block rounded bg-accent-soft px-1.5 py-0.5 text-[0.7rem] font-medium text-on-accent ${className}`}
+      className={`inline-block rounded bg-accent-soft px-1.5 py-0.5 text-xs font-medium text-on-accent ${className}`}
       title="Åben for ikke-medlemmer"
     >
       Offentlig

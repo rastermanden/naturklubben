@@ -236,7 +236,7 @@ export function FugletraekGame() {
       )}
 
       <details className="rounded-xl border border-line-soft bg-surface p-4 text-sm text-ink-muted">
-        <summary className="cursor-pointer font-medium text-ink-body">
+        <summary className="flex min-h-11 cursor-pointer items-center py-3 font-medium text-ink-body">
           Sådan spiller du
         </summary>
         <div className="mt-3 flex flex-col gap-3">

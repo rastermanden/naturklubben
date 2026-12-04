@@ -100,7 +100,7 @@ function NewsPage() {
             {announcement.path && (
               <Link
                 to={`/${announcement.path}`}
-                className="mt-2 inline-block text-sm text-ink-muted underline"
+                className="mt-1 inline-flex min-h-11 items-center text-sm text-ink-muted underline"
               >
                 Prøv den
               </Link>

@@ -480,10 +480,10 @@ function CardFace({ card, lifted = false }: { card: Card; lifted?: boolean }) {
           : ''
       }`}
     >
-      <span className="px-0.5 pt-0.5 text-left text-[0.6rem] leading-none font-bold sm:text-xs">
+      <span className="px-0.5 pt-0.5 text-left text-xs leading-none font-bold">
         {rankShort(card.rank)}
         <span
-          className="block text-[0.7rem] leading-none sm:text-sm"
+          className="block text-xs leading-none sm:text-sm"
           aria-hidden="true"
         >
           {suitSymbol(card.suit)}
