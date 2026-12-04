@@ -180,7 +180,12 @@ export function BobleGame() {
         />
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-line-soft bg-[#14343c]">
+      <div
+        className="relative mx-auto w-full overflow-hidden rounded-xl border border-line-soft bg-[#14343c]"
+        style={{
+          maxWidth: `calc(58dvh * ${BOBLE_WORLD.w} / ${BOBLE_WORLD.h})`,
+        }}
+      >
         <canvas
           ref={canvasRef}
           width={BOBLE_WORLD.w}

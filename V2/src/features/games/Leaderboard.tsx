@@ -129,7 +129,7 @@ export function Leaderboard({ game, limit, heading }: LeaderboardProps) {
                     onClick={() => removeScore(score)}
                     disabled={deleteScore.pendingId === score._id}
                     aria-label={`Slet resultatet på ${formatScore(score.score)} point`}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-lg text-ink-subtle disabled:opacity-40"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded text-lg text-ink-subtle disabled:opacity-40"
                   >
                     <span aria-hidden="true">×</span>
                   </button>

@@ -92,13 +92,13 @@ export function StiGame() {
         <StatTile label="Skridt" value={steps} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line-soft bg-surface">
+      <div className="mx-auto w-full max-w-lg overflow-hidden rounded-xl border border-line-soft bg-surface">
         <div className="relative">
           <div aria-hidden={state.status !== 'running'}>
             <MapView state={state} />
           </div>
           {state.status !== 'running' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-auto bg-black/65 p-4 text-center text-white">
+            <div className="absolute inset-0 flex flex-col items-center gap-3 overflow-auto bg-black/65 [&>*:first-child]:mt-auto [&>*:last-child]:mb-auto p-4 text-center text-white">
               {state.status === 'idle' && (
                 <>
                   <p className="text-xl font-semibold">Vælg en bane</p>

@@ -5,9 +5,12 @@ import { Game2048 } from '../features/games/2048/Game2048'
 
 export default function TwentyFortyEightPage() {
   return (
-    <div className="flex flex-col gap-8">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:gap-6 sm:p-6">
       <div className="flex flex-col gap-1">
-        <Link to="/spil" className="text-sm text-ink-muted underline">
+        <Link
+          to="/spil"
+          className="inline-flex min-h-11 items-center text-sm text-ink-muted underline"
+        >
           ← Spil
         </Link>
         <h1 className="text-2xl font-semibold text-ink-body">2048</h1>
@@ -17,6 +20,6 @@ export default function TwentyFortyEightPage() {
 
       <Leaderboard game="2048" heading="Resultatliste" />
       <RecentScores game="2048" />
-    </div>
+    </main>
   )
 }

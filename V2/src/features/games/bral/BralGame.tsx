@@ -324,7 +324,12 @@ export function BralGame() {
         />
       </div>
 
-      <div className="relative overflow-hidden rounded-xl border border-line-soft bg-[#132329]">
+      <div
+        className="relative mx-auto w-full overflow-hidden rounded-xl border border-line-soft bg-[#132329]"
+        style={{
+          maxWidth: `calc(58dvh * ${BRAL_WORLD.w} / ${BRAL_WORLD.h})`,
+        }}
+      >
         <canvas
           ref={canvasRef}
           width={BRAL_WORLD.w * 2}

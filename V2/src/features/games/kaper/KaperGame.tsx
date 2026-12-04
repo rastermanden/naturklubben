@@ -571,7 +571,7 @@ export function KaperGame() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         <StatTile label="Point" value={formatScore(state.points)} />
         <StatTile label="Mål" value={formatScore(state.pointGoal)} />
         <StatTile label="Træk" value={String(state.moves)} />
@@ -592,7 +592,7 @@ export function KaperGame() {
       <div className="relative overflow-hidden rounded-xl border border-line-soft bg-surface">
         {state.status === 'idle' ? (
           <>
-            <div aria-hidden="true" className="opacity-40">
+            <div aria-hidden="true" className="absolute inset-0 opacity-40">
               <MapView state={state} />
             </div>
             <form
@@ -600,7 +600,7 @@ export function KaperGame() {
                 event.preventDefault()
                 startGame()
               }}
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/65 p-4 text-center text-white"
+              className="relative flex min-h-80 flex-col items-center justify-center gap-3 bg-black/65 p-4 text-center text-white"
             >
               <p className="text-xl font-semibold">Kaptajn Kaper i Kattegat</p>
               <p className="max-w-sm text-sm text-white/80">

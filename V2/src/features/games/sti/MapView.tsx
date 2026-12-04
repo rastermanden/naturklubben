@@ -71,7 +71,7 @@ export function MapView({ state }: { state: StiState }) {
           viewBox={`0 0 ${width} ${height}`}
           role="img"
           aria-label={mapLabel(state)}
-          className="block select-none"
+          className="block h-auto w-full select-none"
         >
           {state.terrain.map((row, y) =>
             row.map((cell, x) => (
