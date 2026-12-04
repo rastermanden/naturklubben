@@ -147,7 +147,7 @@ export function TetrisGame() {
         </div>
 
         <div className="flex w-full max-w-md flex-col gap-4 sm:w-auto">
-          <div className="flex items-start justify-center gap-3 sm:flex-col sm:items-center">
+          <div className="flex flex-wrap items-start justify-center gap-3 sm:flex-col sm:flex-nowrap sm:items-center">
             <PiecePreview
               piece={state.hold}
               label="Gemt"
@@ -203,7 +203,7 @@ export function TetrisGame() {
       )}
 
       <details className="rounded-xl border border-line-soft bg-surface p-4 text-sm text-ink-muted">
-        <summary className="cursor-pointer font-medium text-ink-body">
+        <summary className="flex min-h-11 cursor-pointer items-center py-3 font-medium text-ink-body">
           Sådan spiller du
         </summary>
         <div className="mt-3 flex flex-col gap-3">

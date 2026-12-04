@@ -128,7 +128,7 @@ export function MapView({ state }: { state: KaperState }) {
               x={label.x}
               y={label.y}
               textAnchor={label.anchor}
-              fontSize={6.5}
+              fontSize={9}
               fontWeight={600}
               fill="#0f172a"
               stroke="#ffffff"

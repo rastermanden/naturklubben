@@ -592,7 +592,7 @@ export function KaperGame() {
       <div className="relative overflow-hidden rounded-xl border border-line-soft bg-surface">
         {state.status === 'idle' ? (
           <>
-            <div aria-hidden="true" className="opacity-40">
+            <div aria-hidden="true" className="hidden opacity-40 sm:block">
               <MapView state={state} />
             </div>
             <form
@@ -600,7 +600,7 @@ export function KaperGame() {
                 event.preventDefault()
                 startGame()
               }}
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/65 p-4 text-center text-white"
+              className="flex flex-col items-center justify-center gap-3 bg-black/65 p-4 text-center text-white sm:absolute sm:inset-0"
             >
               <p className="text-xl font-semibold">Kaptajn Kaper i Kattegat</p>
               <p className="max-w-sm text-sm text-white/80">
@@ -616,7 +616,7 @@ export function KaperGame() {
                   onChange={(event) => setCaptain(event.target.value)}
                   maxLength={30}
                   autoComplete="off"
-                  className="h-11 rounded-lg border border-white/40 bg-white/10 px-3 text-center text-white"
+                  className="h-11 rounded-lg border border-white/40 bg-white/10 px-3 text-center text-base text-white"
                 />
               </label>
               <button
@@ -695,7 +695,7 @@ export function KaperGame() {
       )}
 
       <details className="rounded-xl border border-line-soft bg-surface p-4 text-sm text-ink-muted">
-        <summary className="cursor-pointer font-medium text-ink-body">
+        <summary className="flex min-h-11 cursor-pointer items-center py-3 font-medium text-ink-body">
           Sådan spiller du
         </summary>
         <div className="mt-3 flex flex-col gap-3">

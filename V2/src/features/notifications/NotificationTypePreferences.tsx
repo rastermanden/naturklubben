@@ -35,7 +35,7 @@ export function NotificationTypePreferences({
       {kinds.map((kind) => {
         const id = `notification-preference-${kind}`
         return (
-          <div key={kind} className="flex flex-wrap items-center gap-2">
+          <div key={kind} className="flex min-h-11 items-center gap-2">
             <input
               id={id}
               type="checkbox"
@@ -44,9 +44,9 @@ export function NotificationTypePreferences({
               onChange={(event) =>
                 void setEnabled({ kind, enabled: event.target.checked })
               }
-              className="h-5 w-5 rounded border-line-strong text-ink-muted disabled:opacity-50"
+              className="h-6 w-6 shrink-0 rounded border-line-strong text-ink-muted disabled:opacity-50"
             />
-            <label htmlFor={id} className="text-sm text-ink-body">
+            <label htmlFor={id} className="flex-1 text-sm text-ink-body">
               {NOTIFICATION_KIND_LABELS[kind]}
             </label>
             {savingKind === kind && (

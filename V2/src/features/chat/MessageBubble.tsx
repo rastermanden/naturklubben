@@ -76,11 +76,11 @@ function LinkifiedText({ text }: { text: string }) {
 }
 
 // Ikonknapper i stedet for ord: rækken med Svar/Reagér/Slet fyldte 44 px under
-// hver eneste besked. 32 px er stadig et rigeligt trykmål (WCAG 2.5.8 beder om
-// 24), og skærmlæseren får de samme navne som før. Tegnene bærer U+FE0E, så de
+// hver eneste besked. På større skærme er 32 px stadig et rigeligt trykmål (WCAG 2.5.8 beder om
+// 24); på telefon er trykfladen 44 px. Skærmlæseren får de samme navne som før. Tegnene bærer U+FE0E, så de
 // tegnes som skrifttegn i boblens egen farve og ikke som farvede emoji.
 const ACTION_BUTTON_CLASS =
-  'flex h-8 w-8 items-center justify-center rounded-full text-sm hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:opacity-50'
+  'flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-full text-sm hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:opacity-50'
 
 export function MessageBubble({
   message,
