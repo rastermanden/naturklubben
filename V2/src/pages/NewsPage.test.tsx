@@ -129,6 +129,47 @@ describe('NewsPage', () => {
     expect(screen.getAllByRole('link', { name: 'Prøv den' })).toHaveLength(2)
   })
 
+  it('viser kun de fem nyeste og resten bag Vis flere', () => {
+    mocks.announcements = Array.from({ length: 8 }, (_, i) => ({
+      id: `ann-${i}` as Id<'featureAnnouncements'>,
+      slug: `nyhed-${i}`,
+      title: `Nyhed ${i}`,
+      body: `Tekst ${i}`,
+      releasedAt: Date.UTC(2026, 10, 20 - i),
+      isRead: true,
+    }))
+    render(
+      <MemoryRouter initialEntries={['/nyheder']}>
+        <NewsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5)
+    expect(screen.queryByText('Nyhed 5')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Vis flere (3)' }))
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(8)
+    expect(screen.queryByRole('button', { name: /Vis flere/ })).toBeNull()
+  })
+
+  it('skjuler aldrig en ulæst nyhed bag Vis flere', () => {
+    mocks.announcements = Array.from({ length: 8 }, (_, i) => ({
+      id: `ann-${i}` as Id<'featureAnnouncements'>,
+      slug: `nyhed-${i}`,
+      title: `Nyhed ${i}`,
+      body: `Tekst ${i}`,
+      releasedAt: Date.UTC(2026, 10, 20 - i),
+      isRead: i !== 6,
+    }))
+    render(
+      <MemoryRouter initialEntries={['/nyheder']}>
+        <NewsPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Nyhed 6')).toBeTruthy()
+    expect(screen.queryByText('Nyhed 7')).toBeNull()
+  })
+
   it('markerer ulæste nyheder som læst når siden forlades', async () => {
     const { unmount } = render(
       <MemoryRouter initialEntries={['/nyheder']}>

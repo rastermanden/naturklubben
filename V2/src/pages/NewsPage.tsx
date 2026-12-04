@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Id } from '../../convex/_generated/dataModel'
 import { FeatureNotificationPreference } from '../features/announcements/FeatureNotificationPreference'
@@ -10,6 +10,10 @@ const releasedFormatter = new Intl.DateTimeFormat('da-DK', {
   month: 'long',
   year: 'numeric',
 })
+
+// Arkivet er langt (39 nyheder fylder 16 skærme på en telefon), så kun de
+// nyeste vises først.
+const INITIAL_VISIBLE = 5
 
 /**
  * Nyheder: hvad appen har fået af nye funktioner, nyeste først.
@@ -24,6 +28,14 @@ const releasedFormatter = new Intl.DateTimeFormat('da-DK', {
 function NewsPage() {
   const { announcements, unread, isLoading, markAsRead } =
     useFeatureAnnouncements()
+
+  const [showAll, setShowAll] = useState(false)
+  // En ulæst nyhed må aldrig skjules bag "Vis flere": den er grunden til, at
+  // man kom.
+  const lastUnreadIndex = announcements.findLastIndex((a) => !a.isRead)
+  const visibleCount = Math.max(INITIAL_VISIBLE, lastUnreadIndex + 1)
+  const visible = showAll ? announcements : announcements.slice(0, visibleCount)
+  const hiddenCount = announcements.length - visible.length
 
   // Har man læst listen, er nyhederne set -- men først når siden forlades.
   // Markerede vi dem med det samme, ville "Ny"-mærket forsvinde for øjnene af
@@ -78,7 +90,7 @@ function NewsPage() {
       )}
 
       <ul className="flex flex-col gap-4">
-        {announcements.map((announcement) => (
+        {visible.map((announcement) => (
           <li
             key={announcement.id}
             className="rounded-xl border border-line-soft bg-surface p-4"
@@ -108,6 +120,16 @@ function NewsPage() {
           </li>
         ))}
       </ul>
+
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="min-h-11 self-center rounded-xl border border-line-soft bg-surface px-4 text-ink-body hover:bg-surface-sunken"
+        >
+          Vis flere ({hiddenCount})
+        </button>
+      )}
     </main>
   )
 }

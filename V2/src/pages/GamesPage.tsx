@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Leaderboard } from '../features/games/Leaderboard'
 import { games } from '../features/games/games'
 
 /**
- * Spil-sektionens forside: indgangen til spillene og et kig på, hvem der fører
- * lige nu. Siden er den samme som i den gamle app; kun data-laget er nyt.
+ * Spil-sektionens forside: indgangen til spillene. Resultatlisten bor på hvert
+ * spils egen side, så forsiden er kort på en telefon.
  */
 export default function GamesPage() {
   return (
@@ -35,22 +34,6 @@ export default function GamesPage() {
           </li>
         ))}
       </ul>
-
-      {games.map((game) => (
-        <div key={game.id} className="flex flex-col gap-3">
-          <Leaderboard
-            game={game.id}
-            limit={5}
-            heading={`${game.title} — de bedste`}
-          />
-          <Link
-            to={game.path}
-            className="self-start text-sm text-ink-muted underline"
-          >
-            Se hele listen og spil
-          </Link>
-        </div>
-      ))}
     </main>
   )
 }

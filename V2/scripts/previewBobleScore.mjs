@@ -175,16 +175,6 @@ async function runOnce() {
       )
     })
     console.log('Resultatlisten på /spil/bobler viser 100 point.')
-
-    await open('spil', () => {
-      const text = document.body?.innerText ?? ''
-      return (
-        text.includes('Boble-spillet — de bedste') &&
-        text.includes('Preview-tester') &&
-        text.includes('100')
-      )
-    })
-    console.log('Oversigten under Spil viser det samme resultat.')
   } finally {
     await browser.close()
   }
