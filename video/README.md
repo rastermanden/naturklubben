@@ -4,7 +4,8 @@ Forsiden viser `V2/public/film/naturklubben.mp4` med plakaten
 `V2/public/film/poster.jpg`. Afspilleren står i `V2/src/pages/HeroPage.tsx`.
 Den side er forsiden både før og efter login.
 
-Filmen varer 40 sekunder, er 1280×720, H.264/AAC, og vejer omkring 2,9 MB.
+Filmen varer 50 sekunder, er 1280×720, H.264/AAC, og vejer 3,96 MB.
+Det er under grænsen på 4 MB i `V2/publicFilm.test.ts`.
 Lyden er slået fra, indtil man selv skruer op. Filen hentes først, når nogen
 trykker play (`preload="metadata"`).
 
@@ -22,7 +23,26 @@ og tjekket ved at se launch-filmen
 Filmen er ikke kørt gennem `verify.py` eller `compare.py`. Billeder, lyd og
 HTML er Naturklubbens. Ingen ramme fra referencen er med.
 
-De ti slag og klippetiderne står i `video/ref/breakdown.md`.
+Slagene, inklusive BRAL og BT-golf, står i `video/ref/breakdown.md`.
+
+| Tid (s) | Slag |
+| --- | --- |
+| 0–6 | Hook. Skov og sø på en telefon, så trækker billedet tilbage. |
+| 6–8 | Fladt udlæg af appens skærme. |
+| 8–13,667 | Tretten nærbilleder af appen. |
+| 13,667–14,667 | Otte spil, tre billeder hver. |
+| 14,667–17 | Klubkortet holdes stille. |
+| 17–24,333 | Kalenderen og billederne forklares. |
+| 24,333–31,333 | Badge og køen uden net. |
+| 31,333–38,0 | BRAL. Dåser, smeltning, støbning, hammer, så den rigtige mønt. |
+| 38,0–41,333 | BT-golf. Bold, kølle og flag. |
+| 41,333–44,667 | Fire skærme låses sammen. |
+| 44,667–46,667 | Klubkortet i fire farver. |
+| 46,667–50 | Slutkort, naturklubben.dk. Derefter stilhed. |
+
+BRAL-billederne af mønten er rigtige fotos fra [bral.dk](https://bral.dk).
+Kilden og krediteringen står i `video/src/bral/SOURCE.md`. Procesbillederne
+og golfbillederne er lavet af en billedmodel.
 
 ## Lav en ny film
 
@@ -116,8 +136,9 @@ medlemmer, rigtige beskeder eller et login.
 I den HTML-pipeline, denne film er lavet med:
 
 - `video/src/film.js` er tidslinjen. `shot(start, slut, ...)` lægger et klip,
-  og `window.render(t)` viser sekund `t`. De ti slag i den nuværende film
-  står som kommentarer i filen og i `video/ref/breakdown.md`.
+  og `window.render(t)` viser sekund `t`. Slagene i den nuværende film,
+  med BRAL fra 31,333 til 38,0 og BT-golf fra 38,0 til 41,333, står som
+  kommentarer i filen og i `video/ref/breakdown.md`.
 - `video/src/app.js` tegner appens skærme.
 - `video/src/style.css` er lys, korn og dybdeskarphed. Inter og Noto Serif
   Display (SIL Open Font License 1.1) ligger i `video/src/fonts/` med
@@ -134,7 +155,7 @@ I den HTML-pipeline, denne film er lavet med:
 ### 5. Render
 
 **HTML, Playwright og ffmpeg** (den vej, den nuværende film er gået). Kræver
-Chrome eller Chromium og `playwright-core`. 960 billeder ved 24 fps er 40
+Chrome eller Chromium og `playwright-core`. 1200 billeder ved 24 fps er 50
 sekunder. Kør det i bidder, så en afbrydelse ikke koster det hele.
 
 ```sh
@@ -150,10 +171,12 @@ node capture.mjs 480 600 ../frames
 node capture.mjs 600 720 ../frames
 node capture.mjs 720 840 ../frames
 node capture.mjs 840 960 ../frames
+node capture.mjs 960 1080 ../frames
+node capture.mjs 1080 1200 ../frames
 uv run --with numpy audio.py ../audio.wav
 ffmpeg -y -framerate 24 -i ../frames/f_%04d.jpg -i ../audio.wav \
   -c:v libx264 -crf 21 -maxrate 10M -bufsize 20M -pix_fmt yuv420p \
-  -c:a aac -b:a 192k -movflags +faststart -t 40 ../master.mp4
+  -c:a aac -b:a 192k -movflags +faststart -t 50 ../master.mp4
 ```
 
 Et enkelt billede, til at se et slag, før du renderer det hele:
@@ -192,7 +215,8 @@ ffmpeg -y -i video/master.mp4 \
 ```
 
 `+faststart` lægger moov-atomet forrest, så `preload="metadata"` kan nøjes med
-starten af filen. Hold webfilen omkring 3 MB. Den må ikke med i service
+starten af filen. Hold webfilen under 4 MB. `V2/publicFilm.test.ts`
+afviser en større fil. Den må ikke med i service
 workerens precache. `V2/vite.config.ts` lister kun
 `js,css,html,svg,png,ico,webmanifest` i `globPatterns`. Tilføj ikke `mp4`.
 
@@ -213,7 +237,7 @@ foran, så stien virker både på `naturklubben.dk` og på et PR-preview.
 
 Afspilleren skal blive ved med at have `controls`, `muted`, `playsInline` og
 `preload="metadata"`, og den må ikke have `autoPlay`. Så starter den ikke selv
-med lyd, og telefonen henter ikke de 2,9 MB, før nogen trykker play.
+med lyd, og telefonen henter ikke filen, før nogen trykker play.
 
 En ny film på forsiden giver ikke af sig selv en nyhed til medlemmerne.
 Ejeren godkender den slags beskeder for sig.
@@ -221,21 +245,24 @@ Ejeren godkender den slags beskeder for sig.
 ## Blink
 
 Mellem 13,667 og 14,667 sekunder skifter otte spilkort, tre billeder hver.
-Det er otte klip på ét sekund. [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)
-tillader højst tre blink i sekundet, forstået som par af modsatrettede
-lysspring, i et område der er stort nok.
+[WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)
+tillader højst tre blink i sekundet i et område, der er stort nok.
 
-Et groft tjek af web-filen, 15. december 2026: billeder fra 13,4 til 15,2 s
-ved 24 fps, relativ luminans i et gitter på 4 gange 3, og et spring på mindst
-0,1. I burst-sekundet havde den travleste celle tre spring og ét modsat par.
-I et vilkårligt sekund i vinduet var der højst ét modsat par i nogen celle.
-Grænsen er tre. Det er ikke et fuldt PEAT-tjek af rødt blink eller af det
-præcise areal. En ny film med lysere kort i samme takt skal måles igen, før
-den lægges på forsiden.
+Et groft tjek af den nye web-fil, 15. december 2026, på 24 fps-billeder
+skaleret til 96 gange 54 og relativ luminans. Hele billedet blinker ikke
+mere end én gang i sekundet. Det værste lokale område er 1,58 procent af
+skærmen over tre blink i sekundet, i vinduet 6,96 til 7,96 sekunder, hvor
+kameraet bevæger sig over telefonens mørke kanter på papiret. 5,4 procent
+af skærmen rammer præcis tre i sekundet. Grænsen for et felt på ti grader
+er omkring 25 procent af det felt, her omkring 3 procent af skærmen. Der
+er ingen røde blink over grænsen. Tjekket er groft og ikke en certificering.
+Scriptene er `video/src/flashcheck.py` og `video/src/flashwin.py`. En ny
+film skal måles igen, før den lægges på forsiden.
 
 ## Hvad der ikke skal committes
 
 `node_modules`, renderede frames, wav, master, bevismapper fra REAV, og
 `imgs_check.png` (et 2,4 MB kontrolark). De eneste store binære filer i git er
-web-mp4'en, plakaten og naturfotosene i `video/src/img/`. Ingen hemmeligheder,
+web-mp4'en, plakaten, naturfotosene i `video/src/img/` og møntfotosene
+i `video/src/bral/img/`. Ingen hemmeligheder,
 miljøfiler eller backups.

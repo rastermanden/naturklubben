@@ -1,7 +1,7 @@
 
 import sys
 import numpy as np, wave
-SR=44100; DUR=40.0; N=int(SR*DUR)
+SR=44100; DUR=50.0; N=int(SR*DUR)
 rng=np.random.default_rng(7)
 L=np.zeros(N); R=np.zeros(N); WL=np.zeros(N); WR=np.zeros(N)   # dry and reverb-send buses
 def place(sig,t0,pan=0.0,wet=0.0,g=1.0):
@@ -100,32 +100,62 @@ for i,tb in enumerate(np.arange(24.333,31.333,B)):
         place(pluck(arp[j%8],.5,.6),tn,(.4 if j%2 else -.4),.4,.2)
 place(pad([D2,D3,A3,E4],7.2,a=.6,r=1.0,g=.5),24.333,0,.5)
 for tc in (26.333,29.833): place(click(.8),tc,0)
-# ---- 31.333-34.667 reassembly ----
-place(riser(3.334,400,8000,.5),31.333,0,.2)
-place(pad([D2,A3,Fs4,E4],3.5,a=1.5,r=.2,g=.55),31.333,0,.5)
-for i,tc in enumerate((32.0,32.667,33.333,34.0)):
+# ---- 31.333-41.333 BRAL + golf ----
+
+for i,tb in enumerate(np.arange(31.333,38.0,B)):
+    prog=(tb-31.333)/6.667
+    place(kick(.5+.25*prog),tb,0,0.05); place(hat(.3+.4*prog),tb+B/2,.3)
+    for k in range(2):
+        tn=tb+k*B/2; j=int((tn-31.333)/(B/2))
+        place(pluck(arp[j%8],.5,.6+.5*prog),tn,(.4 if j%2 else -.4),.4,.22+.12*prog)
+place(pad([D2,D3,A3,E4],6.7,a=.3,r=.6,g=.5),31.333,0,.5)
+# melt crackle 32.0-32.667
+for k in range(60):
+    tc=32.0+rng.random()*.667; place(noise_burst(.02,2000,9000,.004),tc,rng.uniform(-.6,.6),.1,.35*rng.random()+.1)
+# pour sizzle 32.667-33.333
+place(fft_filt(rng.standard_normal(int(.7*SR)),3000,10000)*np.minimum(1,tt(.7)/.1)*np.exp(-tt(.7)/.5)*.5,32.667,0,.1)
+# hammer taps (macro) and strike clang
+place(kick(.9,.25),33.333,0,.05); place(click(.9),33.667,0,0)
+place(bell(79,1.6)*1.0,34.25,0,.6,.7); place(bell(83.3,1.0),34.25,0,.5,.4); place(impact(.8),34.25,0,.2); place(noise_burst(.25,3000,12000,.05),34.25,0,.3,.7)
+# hero: warm chord, coin flip whoosh, ring, text beat
+place(pad([D2,A3,Fs4,E4,D4+12],3.4,a=.05,r=1.2,g=.9),34.667,0,.8)
+place(riser(.6,800,6000,.8),35.167,0,.2)
+place(bell(86,2.5),35.767,0,.6,.45)
+place(pluck(74,1.2,1),36.4,-.3,.5,.4); place(pluck(78,1.2,1),36.55,.3,.5,.4); place(bell(62,2.0),36.4,0,.6,.35)
+# golf: ball strike, whoosh, landing
+place(pad([D3,A3,Fs4,A4],3.4,a=.4,r=.8,g=.45),38.0,0,.7)
+for i,tn in enumerate(np.arange(38.0,41.333,2*B)): place(pluck(mot[i%8],1.4,.8),tn,(-.3 if i%2 else .3),.5,.35)
+place(fft_filt(rng.standard_normal(int(.25*SR)),600,5000)*(tt(.25)/.25)**2*.5,38.9,0,.1)
+place(noise_burst(.06,1200,5000,.01)*1.0+np.sin(2*np.pi*900*tt(.06))*np.exp(-tt(.06)/.012)*.6,39.15,0,.15,.9)
+place(fft_filt(rng.standard_normal(int(1.2*SR)),800,6000)*np.sin(np.linspace(0,np.pi,int(1.2*SR)))*.2,39.2,.2,.1)
+place(noise_burst(.12,100,900,.03),40.35,.3,.2,.7); place(pluck(81,1.2,1),40.4,.2,.5,.4)
+
+# ---- 41.333-44.667 reassembly ----
+place(riser(3.334,400,8000,.5),41.333,0,.2)
+place(pad([D2,A3,Fs4,E4],3.5,a=1.5,r=.2,g=.55),41.333,0,.5)
+for i,tc in enumerate((42.0,42.667,43.333,44.0)):
     place(click(1.0),tc,(-.5+i*.33)); place(pluck(74+[0,2,4,7][i],.6,1),tc,(-.5+i*.33),.4,.35)
 # ---- 34.667 lineup four hits ----
-for i,(tc,m) in enumerate(zip((34.667,35.0,35.333,35.667),(50,54,57,62))):
+for i,(tc,m) in enumerate(zip((44.667,45.0,45.333,45.667),(50,54,57,62))):
     place(kick(.8+.1*i),tc,0,.1); place(bell(m+12*0,4.0 if i==3 else .6),tc,0,.5,.5+.12*i)
     place(bell(m+12,3.0 if i==3 else .5),tc,0,.5,.3+.1*i)
-place(pad([D2,D3,A3,Fs4,A4],2.4,a=.05,r=1.2,g=.55),35.667,0,.8)
+place(pad([D2,D3,A3,Fs4,A4],2.4,a=.05,r=1.2,g=.55),45.667,0,.8)
 # ---- 36.667 last note ----
-place(bell(74,2.2),36.667,0,.7,.35)
-# tail gone by 37.9, then digital silence
+place(bell(74,2.2),46.667,0,.7,.35)
+# tail gone by 47.9, then digital silence
 # reverb
 def reverb(x):
     d=2.6; n=int(d*SR); ir=rng.standard_normal(n)*np.exp(-np.arange(n)/SR/.55); ir=fft_filt(ir,200,7000)
     return np.fft.irfft(np.fft.rfft(x,N+n)*np.fft.rfft(ir,N+n),N+n)[:N]*0.045
 L+=reverb(WL); R+=reverb(WR)
 # fades & hard silence
-fade_end=37.9; i0=int((fade_end-0.5)*SR); i1=int(fade_end*SR)
+fade_end=47.9; i0=int((fade_end-0.5)*SR); i1=int(fade_end*SR)
 for ch in (L,R):
     ch[i0:i1]*=np.linspace(1,0,i1-i0); ch[i1:]=0
     ch[:int(.02*SR)]*=np.linspace(0,1,int(.02*SR))
 # loudness & limiter
 x=np.stack([L,R]); 
-rms=np.sqrt(np.mean(x[:,:int(37.9*SR)]**2)); x*= 10**(-18.5/20)/rms
+rms=np.sqrt(np.mean(x[:,:int(47.9*SR)]**2)); x*= 10**(-18.5/20)/rms
 x=np.tanh(x*1.2)/np.tanh(1.2)
 pk=np.max(np.abs(x)); x*=10**(-1.2/20)/pk
 x[:,i1:]=0

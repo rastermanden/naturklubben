@@ -33,13 +33,30 @@ await pg.goto('file://' + process.cwd() + '/index.html')
 await pg.evaluate(() => document.fonts.ready)
 await pg.evaluate(() =>
   Promise.all(
-    ['hook', 'g1', 'g2', 'g3', 'g4', 'g5'].map(
+    [
+      'img/hook.jpg',
+      'img/g1.jpg',
+      'img/g2.jpg',
+      'img/g3.jpg',
+      'img/g4.jpg',
+      'img/g5.jpg',
+      'img/cans.jpg',
+      'img/melt.jpg',
+      'img/pour.jpg',
+      'img/hammer.jpg',
+      'img/golf1.jpg',
+      'img/golf2.jpg',
+      'bral/img/coin-front.png',
+      'bral/img/coin-back.png',
+    ].map(
       (n) =>
         new Promise((r) => {
           const i = new Image()
-          i.onload = r
+          i.onload = () => {
+            i.decode().then(r, r)
+          }
           i.onerror = r
-          i.src = 'img/' + n + '.jpg'
+          i.src = n
         }),
     ),
   ),

@@ -29,5 +29,24 @@ Cuts: 36 hard cuts, no dissolves. Pace: slow (hook 6 s, hold 2.3 s) → very fas
 - Camera: shallow depth of field (f/2.8 ↔ f/11), slow glides/pushes, pull-back reveal, macro, soft light sweep over a still card, vignette + film grain.
 - Cut rhythm tied to sound: every hit lands exactly on a cut.
 
-## How I adapt it for Naturklubben (see video/README.md)
-Same 10-beat clock and cut times; film-lab props are replaced with the app: hook = nature photo on a phone → pull back; teardown = flat lay of app screens on pale paper; build = macro UI details; burst = the 8 games; hold = the club card (Natur · fællesskab · oplevelser); explain = calendar scroll + photos fill in; proof = badge + offline queue; reassembly = 4 screens lock together; lineup = card in 4 colours; end card = naturklubben.dk, silence.
+## How I adapt it for Naturklubben — v2 beat list (50 s, 24 fps)
+Same REAV rhythm (slow hook, flat lay, fast build, 3-frame burst, still hold, slow explain, proof pairs, locks, 4-hit lineup, end card + digital silence). v2 inserts two new beats (BRAL, BT-golf) after the proof beat, shifting reassembly, lineup and end card by +10 s (40 s -> 50 s). No earlier beat was removed.
+
+| Time (s) | Beat | Content |
+|---|---|---|
+| 0–6 | hook | forest-lake photo on phone, 3.5 s drift then pull-back to phone on dark table; "Naturen er bedre sammen." |
+| 6–8 | teardown | flat lay of app screens on paper (cut 7.0 to low angle) |
+| 8–13.667 | build | 13 macro cuts: Kalender, Meld dig til, Turene, Billeder, Albums, Chat, Afstemninger, Reaktioner, Medlemmer, Badges, Nyheder, Uden net, Åbent for alle |
+| 13.667–14.667 | burst | 8 spil (Tetris, 2048, Naturquiz, Stifinderen, Fugletræk, 7-kabale, Boble-spillet, Kaptajn Kaper), 3 frames each |
+| 14.667–17 | hold | club card (Kalender/Billeder/Chat/Badges) with light sweep |
+| 17–24.333 | explain | travel down card lines (17–20.667); photos fill the gallery (20.667–24.333) |
+| 24.333–31.333 | proof | badge under loupe (→26.333) + badge card (→27.833); "Ude i skoven?" offline queue (→29.833) + "Uden net" slip (→31.333) |
+| **31.333–34.667** | **BRAL: production** | cans 31.333 · melt 32.0 · pour 32.667 · hammer 33.333 · strike 34.0 (hammer hits 34.25, flash + sparks) — each 0.667 s, cuts on the 180 bpm beat grid |
+| **34.667–38.0** | **BRAL: hero** | real coin photo, "Vi støber vores egen valuta." → coin flips (35.17–35.77) to reverse → "1 bral = 1 øl." |
+| **38.0–41.333** | **BT-golf** | golf ball + club macro (38.0–39.0), ball flies to a flag (39.15 strike), title "BT-golf" + "En slags golf. Ude i naturen." |
+| 41.333–44.667 | reassembly | 4 app screens lock into one film strip (locks 42.0, 42.667, 43.333, 44.0); "Ét sted til hele klubben." |
+| 44.667–46.667 | lineup | club card in 4 stocks, hits on 44.667/45.0/45.333/45.667 |
+| 46.667–50 | card | naturklubben.dk; last note 46.667, digital silence from 47.9 |
+
+Audio: self-synthesised (src/audio.py): 180 bpm pulse, impacts, shutter clicks, riser, bells; new beats add melt crackle (32.0), pour sizzle (32.667), hammer taps (33.333/33.667), strike clang (34.25), coin-flip whoosh + ring (35.17/35.77), golf ball "tok" (39.15) and landing (40.35).
+Flash safety (WCAG 2.3.1, rough): see README.md.
