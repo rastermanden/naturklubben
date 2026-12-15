@@ -10,21 +10,25 @@ trykker play (`preload="metadata"`).
 
 ## Kredit
 
-Rytmen er målt med [REAV](https://github.com/kunchenguid/reav) (MIT, Kun Chen):
-en agent-skill, der måler en referencefilms klip, ord og slag og skriver en
-opskrift. Opskriften er regler, ikke den andens billeder. Den film, der ligger
-her, følger slagene i REAVs egen launch-film
-([sådan er den lavet](https://github.com/kunchenguid/reav/blob/main/docs/launch-film/README.md),
-[opsalget på X](https://x.com/kunchenguid/status/2132881795163336759)).
-Billeder, lyd og HTML er Naturklubbens. Ingen ramme fra referencen er med.
+[REAV](https://github.com/kunchenguid/reav) (MIT, Kun Chen) er en agent-skill,
+der måler en referencefilms klip, ord og slag og skriver en opskrift.
+Opskriften er regler, ikke den andens billeder.
 
-Målingen af de ti slag står i `video/ref/breakdown.md`.
+Slagene i den film, der ligger her, er taget fra REAVs offentlige
+[`docs/launch-film/cues.json`](https://github.com/kunchenguid/reav/blob/main/docs/launch-film/cues.json)
+og tjekket ved at se launch-filmen
+([sådan er den lavet](https://github.com/kunchenguid/reav/blob/main/docs/launch-film/README.md),
+[opslaget på X](https://x.com/kunchenguid/status/2132881795163336759)).
+Filmen er ikke kørt gennem `verify.py` eller `compare.py`. Billeder, lyd og
+HTML er Naturklubbens. Ingen ramme fra referencen er med.
+
+De ti slag og klippetiderne står i `video/ref/breakdown.md`.
 
 ## Lav en ny film
 
 Du skal bruge Node.js 22 eller nyere, `npx`, [uv](https://docs.astral.sh/uv/),
 `ffmpeg` og `ffprobe`. REAV henter ikke Node selv. Mangler `uv`, siger
-`doctor.py` hvilken installeringskommando der hører til maskinen. Kør den kun,
+`doctor.py` hvilken installationskommando der hører til maskinen. Kør den kun,
 når et menneske har sagt ja.
 
 ### 1. Hent REAV
@@ -47,8 +51,9 @@ Playlister og livestreams dur ikke. Læg ikke referencefilmen i dette offentlige
 repo. REAV gemmer medier og beviser lokalt. Bevismappen kan indeholde rammer
 fra referencen, så den committes ikke.
 
-Den nuværende film brugte REAVs launch-film som rytme, fordi den er offentlig
-og hører til projektet. En ny film må gerne bruge en anden reference.
+Den nuværende film følger uret i launch-filmens `cues.json`, fordi den er
+offentlig og hører til projektet. En ny film må gerne bruge en anden reference,
+og den skal måles med REAV, som næste afsnit beskriver.
 
 ### 3. Få opskriften
 
@@ -98,7 +103,7 @@ output fra skillen. En ny læsning skriver `recipe.json`. Vil du bygge med
 Blender på samme måde som launch-filmen, skriver du selv en `cues.json` i det
 format, `docs/launch-film/README.md` beskriver.
 
-Hosted lytning (Gemini) kører kun, hvis et menneske udtrykkeligt beder om det
+Lytning via ekstern tjeneste (Gemini) kører kun, hvis et menneske udtrykkeligt beder om det
 og accepterer, at et offentligt YouTube-link sendes. Nøglen må ikke ind i
 repoet, i chatten eller i bevismappen.
 
@@ -114,11 +119,17 @@ I den HTML-pipeline, denne film er lavet med:
   og `window.render(t)` viser sekund `t`. De ti slag i den nuværende film
   står som kommentarer i filen og i `video/ref/breakdown.md`.
 - `video/src/app.js` tegner appens skærme.
-- `video/src/style.css` er lys, korn og dybdeskarphed.
+- `video/src/style.css` er lys, korn og dybdeskarphed. Inter og Noto Serif
+  Display (SIL Open Font License 1.1) ligger i `video/src/fonts/` med
+  licensfilerne `OFL-Inter.txt` og `OFL-NotoSerifDisplay.txt`. `@font-face`
+  henter dem, så renderen ikke afhænger af skrifttyper installeret på maskinen.
+  Filerne er det latinske udsnit (inkl. æ, ø og å) i vægtene 400, 500, 600 og,
+  for Inter, 700.
 - `video/src/img/` er naturfotos til filmen. De er lavet af en billedmodel.
   Læg nye fotos der med korte filnavne, og peg på dem fra `film.js`.
 - `video/src/audio.py` lægger musik og effekter. Den bruger numpy og skriver
-  en wav. Den kopierer ikke referencens lyd.
+  en wav. Kør den med `uv run --with numpy audio.py ../audio.wav`, så numpy
+  ikke skal være installeret i forvejen. Den kopierer ikke referencens lyd.
 
 ### 5. Render
 
@@ -139,7 +150,7 @@ node capture.mjs 480 600 ../frames
 node capture.mjs 600 720 ../frames
 node capture.mjs 720 840 ../frames
 node capture.mjs 840 960 ../frames
-python3 audio.py ../audio.wav
+uv run --with numpy audio.py ../audio.wav
 ffmpeg -y -framerate 24 -i ../frames/f_%04d.jpg -i ../audio.wav \
   -c:v libx264 -crf 21 -maxrate 10M -bufsize 20M -pix_fmt yuv420p \
   -c:a aac -b:a 192k -movflags +faststart -t 40 ../master.mp4
@@ -204,8 +215,23 @@ Afspilleren skal blive ved med at have `controls`, `muted`, `playsInline` og
 `preload="metadata"`, og den må ikke have `autoPlay`. Så starter den ikke selv
 med lyd, og telefonen henter ikke de 2,9 MB, før nogen trykker play.
 
-Kan medlemmerne se forskel, hører en linje med i `ANNOUNCEMENTS` i
-`V2/convex/announcements.ts`. Skriv, hvad man kan gøre nu.
+En ny film på forsiden giver ikke af sig selv en nyhed til medlemmerne.
+Ejeren godkender den slags beskeder for sig.
+
+## Blink
+
+Mellem 13,667 og 14,667 sekunder skifter otte spilkort, tre billeder hver.
+Det er otte klip på ét sekund. [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)
+tillader højst tre blink i sekundet, forstået som par af modsatrettede
+lysspring, i et område der er stort nok.
+
+Et groft tjek af web-filen, 15. december 2026: billeder fra 13,4 til 15,2 s
+ved 24 fps, relativ luminans i et gitter på 4 gange 3, og et spring på mindst
+0,1. I burst-sekundet havde den travleste celle tre spring og ét modsat par.
+I et vilkårligt sekund i vinduet var der højst ét modsat par i nogen celle.
+Grænsen er tre. Det er ikke et fuldt PEAT-tjek af rødt blink eller af det
+præcise areal. En ny film med lysere kort i samme takt skal måles igen, før
+den lægges på forsiden.
 
 ## Hvad der ikke skal committes
 

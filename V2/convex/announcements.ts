@@ -284,11 +284,6 @@ export const ANNOUNCEMENTS = [
     body: 'Åbn turen i kalenderen. Er der mad og indkøb, kan du skrive pålæg, brød, snacks eller andet på listen. Hovedretten står øverst, og den, der køber ind, kan se det hele samlet.',
     path: 'kalender',
   },
-  {
-    slug: 'film-paa-forsiden',
-    title: 'Se filmen om Naturklubben på forsiden',
-    body: 'På forsiden ligger der nu en kort film om klubben. Tryk på play, og slå lyden til, hvis du vil høre med.',
-  },
 ] as const
 
 /** Hvor længe en nyhed kan nå at blive sendt, efter den er udgivet. */

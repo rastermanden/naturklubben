@@ -113,7 +113,6 @@ place(pad([D2,D3,A3,Fs4,A4],2.4,a=.05,r=1.2,g=.55),35.667,0,.8)
 # ---- 36.667 last note ----
 place(bell(74,2.2),36.667,0,.7,.35)
 # tail gone by 37.9, then digital silence
-for b in (L,R,WL,WR): pass
 # reverb
 def reverb(x):
     d=2.6; n=int(d*SR); ir=rng.standard_normal(n)*np.exp(-np.arange(n)/SR/.55); ir=fft_filt(ir,200,7000)

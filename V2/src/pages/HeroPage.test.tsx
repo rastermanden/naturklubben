@@ -42,20 +42,30 @@ function expectFilm() {
   )
   expect(video?.querySelector('source')?.getAttribute('type')).toBe('video/mp4')
   expect(video?.className).toContain('aspect-video')
+  expect(video?.textContent).toContain('Din browser kan ikke afspille filmen')
   expect(screen.getByText(/Tryk på play/)).toBeTruthy()
+}
+
+function expectLinkBeforeFilm(name: string) {
+  const link = screen.getByRole('link', { name })
+  const video = document.querySelector('video')
+  expect(video).toBeTruthy()
+  expect(
+    link.compareDocumentPosition(video!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 }
 
 describe('HeroPage', () => {
   it('viser filmen for en gæst uden at starte den', () => {
     renderHero()
     expectFilm()
-    expect(screen.getByRole('link', { name: 'Log ind' })).toBeTruthy()
+    expectLinkBeforeFilm('Log ind')
   })
 
   it('viser den samme film for et medlem', () => {
     auth.isAuthenticated = true
     renderHero()
     expectFilm()
-    expect(screen.getByRole('link', { name: 'Gå til kalender' })).toBeTruthy()
+    expectLinkBeforeFilm('Gå til kalender')
   })
 })
