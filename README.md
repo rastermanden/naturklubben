@@ -86,6 +86,8 @@ kalenderen åbner på samme måde `/kalender/<id>` direkte.
 - `.agents/skills/` — skills til coding agents, delt af alle modeller
   (`.claude/skills` er et symlink hertil). Se `AGENTS.md`.
 - `AGENTS.md` — projektets udviklingskonventioner. `CLAUDE.md` importerer samme fil.
+- [`video/README.md`](video/README.md) — forsidens film, og hvordan man laver en
+  ny film med REAV (MIT, Kun Chen, https://github.com/kunchenguid/reav).
 
 ## Mappestruktur
 
@@ -93,5 +95,7 @@ kalenderen åbner på samme måde `/kalender/<id>` direkte.
 V2/
   convex/      # produktions-backend på Convex (schema, tabeller, auth, HTTP-ruter)
   src/         # produktions-frontend (pages, features, components, lib)
+  public/film/ # forsidens film og plakat
   scripts/     # preview-smoke og driftsscripts
+video/         # kilde og vejledning til en ny film (se video/README.md)
 ```

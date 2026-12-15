@@ -198,8 +198,13 @@ lokale terminal. Derfor gælder:
 V2/
   convex/      # produktions-backend på Convex (schema.ts, tables/, authz.ts, auth.ts, http.ts)
   src/         # produktions-frontend (pages, features, components, lib, sw-prod.ts)
+  public/film/ # forsidens film og plakat
   scripts/     # preview-smoke og driftsscripts (authResetSmoke.mjs, previewLoginSmoke.mjs m.fl.)
+video/         # kilde og vejledning til at lave en ny film med REAV
 ```
+
+Forsidens film ligger i `V2/public/film/`. Sådan laver man en ny film med REAV:
+`video/README.md`.
 
 ## Faldgruber i frontend-tests og lint
 

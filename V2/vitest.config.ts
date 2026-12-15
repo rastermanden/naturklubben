@@ -30,7 +30,11 @@ export default defineConfig({
   plugins: [wasmModulePlugin()],
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}', 'convex/**/*.test.ts'],
+    include: [
+      'src/**/*.test.{ts,tsx}',
+      'convex/**/*.test.ts',
+      'publicFilm.test.ts',
+    ],
     server: {
       deps: {
         inline: ['password-hash-wasm', '@convex-dev/auth'],

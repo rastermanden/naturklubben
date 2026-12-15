@@ -73,6 +73,28 @@ function HeroPage() {
             </Link>
           )}
         </div>
+
+        <figure className="w-full max-w-3xl">
+          <video
+            className="aspect-video w-full rounded border border-line-soft bg-black"
+            controls
+            muted
+            playsInline
+            preload="metadata"
+            poster={`${import.meta.env.BASE_URL}film/poster.jpg`}
+            aria-label="Film om Naturklubben"
+          >
+            <source
+              src={`${import.meta.env.BASE_URL}film/naturklubben.mp4`}
+              type="video/mp4"
+            />
+            Din browser kan ikke afspille filmen.
+          </video>
+          <figcaption className="mt-2 text-sm text-ink-muted">
+            Film om klubben. Tryk på play, og slå lyden til, hvis du vil høre
+            den.
+          </figcaption>
+        </figure>
       </section>
 
       {activities.length > 0 && (
