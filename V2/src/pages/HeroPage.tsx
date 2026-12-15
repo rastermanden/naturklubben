@@ -26,6 +26,27 @@ function HeroPage() {
           </p>
         </div>
 
+        <figure className="w-full max-w-3xl">
+          <video
+            className="aspect-video w-full rounded border border-line-soft bg-black"
+            controls
+            muted
+            playsInline
+            preload="metadata"
+            poster={`${import.meta.env.BASE_URL}film/poster.jpg`}
+            aria-label="Film om Naturklubben"
+          >
+            <source
+              src={`${import.meta.env.BASE_URL}film/naturklubben.mp4`}
+              type="video/mp4"
+            />
+          </video>
+          <figcaption className="mt-2 text-sm text-ink-muted">
+            Film om klubben. Tryk på play, og slå lyden til, hvis du vil høre
+            den.
+          </figcaption>
+        </figure>
+
         {authRequired && (
           <p role="alert" className="max-w-prose text-sm text-warn">
             Du skal være logget ind for at se den side.

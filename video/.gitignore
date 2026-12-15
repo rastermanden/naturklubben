@@ -1,0 +1,8 @@
+node_modules
+__pycache__
+*.pyc
+frames
+stills
+*.wav
+master.mp4
+src/imgs_check.png
