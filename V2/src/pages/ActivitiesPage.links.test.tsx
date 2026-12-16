@@ -2,8 +2,13 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const auth = vi.hoisted(() => ({
+  isAuthenticated: false,
+  isLoading: false,
+}))
+
 vi.mock('convex/react', () => ({
-  useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
+  useConvexAuth: () => auth,
   useQuery: () => [
     {
       id: 'moenter',
@@ -28,25 +33,43 @@ vi.mock('convex/react', () => ({
 
 import ActivitiesPage from './ActivitiesPage'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  auth.isAuthenticated = false
+  auth.isLoading = false
+})
+
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <ActivitiesPage />
+    </MemoryRouter>,
+  )
+}
 
 describe('aktivitetslinks', () => {
-  it('viser bral.dk og BøsseTennisGolf-siden som i den nuværende app', () => {
-    render(
-      <MemoryRouter>
-        <ActivitiesPage />
-      </MemoryRouter>,
-    )
+  it('viser bral.dk for en gæst og ikke turneringslinket', () => {
+    renderPage()
     expect(
       screen
         .getByRole('link', { name: /Læs om valutaen på bral.dk/ })
         .getAttribute('href'),
     ).toBe('https://bral.dk')
     expect(
+      screen.queryByRole('link', { name: /Se BøsseTennisGolf-siden/ }),
+    ).toBeNull()
+    expect(screen.queryByRole('link', { name: /Lyd/ })).toBeNull()
+    expect(document.body.textContent ?? '').not.toMatch(/b[øo]sse\s*-?tennis/i)
+  })
+
+  it('viser turneringslinket for et medlem', () => {
+    auth.isAuthenticated = true
+    renderPage()
+    expect(
       screen
         .getByRole('link', { name: /Se BøsseTennisGolf-siden/ })
         .getAttribute('href'),
     ).toBe('https://rastermanden.github.io/btg/')
-    expect(screen.queryByRole('link', { name: /Lyd/ })).toBeNull()
+    expect(screen.getByRole('link', { name: /Lyd/ })).toBeTruthy()
   })
 })

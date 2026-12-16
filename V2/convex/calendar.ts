@@ -7,7 +7,13 @@ import {
 } from './_generated/server'
 import type { MutationCtx, QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
-import { requireAdmin, requireProfile, requireWritableProfile } from './authz'
+import {
+  currentProfile,
+  requireAdmin,
+  requireProfile,
+  requireWritableProfile,
+} from './authz'
+import { fieldsContainMemberOnlyTerm } from './memberOnlyTerm'
 
 /**
  * Kalenderen: aktiviteter, begivenheder, tilmeldinger med venteliste, opgaver,
@@ -266,20 +272,52 @@ async function requireEvent(ctx: QueryCtx, eventId: Id<'events'>) {
 // Aktiviteter
 // ---------------------------------------------------------------------------
 
+/** Loftet for aktivitetslisten. Tabellen er klubbens egen, ikke en strøm. */
+const ACTIVITY_SCAN_LIMIT = 200
+
+function activityNamesMemberOnlyTerm(activity: {
+  title: string
+  description: string
+  linkUrl?: string
+  linkLabel?: string
+}): boolean {
+  return fieldsContainMemberOnlyTerm([
+    activity.title,
+    activity.description,
+    activity.linkUrl,
+    activity.linkLabel,
+  ])
+}
+
 /**
- * Aktiviteterne. **Offentlig med vilje:** den gamle app lod `anon` læse
- * `activities`, fordi listen vises på den offentlige aktivitetsside uden login.
+ * Aktiviteterne. **Offentlig med vilje**, med én undtagelse: rækker, hvis
+ * titel, beskrivelse eller link nævner et medlemsudtryk (`memberOnlyTerm`),
+ * udelades, når kaldet ikke har en profil. Forsiden og aktivitetssiden viser
+ * listen uden login, og en omrokering må ikke kunne lægge udtrykket der.
+ *
  * Der er ingen medlemsdata i tabellen -- kun klubbens eget præsentationsindhold.
+ * Et indlogget medlem får den fulde liste, så admin stadig kan rette rækken.
  */
 export const activities = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
+    const profile = await currentProfile(ctx)
+    const limit = args.limit ?? ACTIVITY_SCAN_LIMIT
+    // En gæst skal kunne fylde forsiden, selv om en skjult række ligger
+    // forrest. Medlemmer læser præcis `limit`, som før.
     const rows = await ctx.db
       .query('activities')
       .withIndex('by_sort_order')
-      .take(args.limit ?? 200)
+      .take(profile === null ? ACTIVITY_SCAN_LIMIT : limit)
 
-    return rows.map((activity) => ({
+    const visible =
+      profile === null
+        ? rows
+            .filter((activity) => !activityNamesMemberOnlyTerm(activity))
+            .slice(0, limit)
+        : rows
+
+    return visible.map((activity) => ({
       id: activity._id,
       title: activity.title,
       description: activity.description,
@@ -711,11 +749,13 @@ export const guestRequests = query({
  *
  * Kun felterne fra det view kommer ud: titel, beskrivelse, sted og tid -- intet
  * om arrangøren, intet oprettelsestidspunkt og ingen medlemsdata. Private
- * begivenheder er slet ikke med.
+ * begivenheder er slet ikke med. Uden en profil udelades en begivenhed, hvis
+ * titel, beskrivelse eller sted nævner medlemsudtrykket i `memberOnlyTerm`.
  */
 export const publicEvents = query({
   args: { dayStart: v.number() },
   handler: async (ctx, args) => {
+    const profile = await currentProfile(ctx)
     const rows = await ctx.db
       .query('events')
       .withIndex('by_public_end', (q) =>
@@ -724,6 +764,15 @@ export const publicEvents = query({
       .take(200)
 
     return rows
+      .filter(
+        (event) =>
+          profile !== null ||
+          !fieldsContainMemberOnlyTerm([
+            event.title,
+            event.description,
+            event.location,
+          ]),
+      )
       .sort((a, b) => a.startAt - b.startAt)
       .map((event) => ({
         id: event._id,
@@ -742,7 +791,8 @@ export const publicEvents = query({
  * kunne kaldes som en almindelig offentlig query med udvidede felter.
  *
  * Felterne er de samme som det gamle view `calendar_feed_events` gav fra sig:
- * titel, sted og tid -- aldrig beskrivelsen.
+ * titel, sted og tid -- aldrig beskrivelsen. Feedet har ingen medlems-session,
+ * så en begivenhed, hvis titel eller sted nævner medlemsudtrykket, er ikke med.
  */
 export const feedEvents = internalQuery({
   args: {},
@@ -758,6 +808,9 @@ export const feedEvents = internalQuery({
       .take(500)
 
     return rows
+      .filter(
+        (event) => !fieldsContainMemberOnlyTerm([event.title, event.location]),
+      )
       .sort((a, b) => a.startAt - b.startAt)
       .map((event) => ({
         id: event._id as string,

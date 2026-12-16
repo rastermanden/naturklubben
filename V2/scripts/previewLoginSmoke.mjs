@@ -66,6 +66,13 @@ async function assertAbsent(page, text) {
   if (found) throw new Error(`Uventet tekst på siden: ${text}`)
 }
 
+async function assertNoMemberOnlyTerm(page) {
+  const found = await page.evaluate(() =>
+    /b[øo]sse\s*-?tennis/i.test(document.body?.innerText ?? ''),
+  )
+  if (found) throw new Error('Medlemsudtrykket stod på siden uden login')
+}
+
 async function open(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 })
 }
@@ -149,11 +156,12 @@ async function runOnce() {
     // med et op til ti minutter gammelt index.
     await open(page, `${base}?cb=${Date.now()}`)
     await assertText(page, 'V2 ·', 8000)
+    await assertNoMemberOnlyTerm(page)
     await clickText(page, 'Se aktiviteter')
     await assertText(page, 'Design af Mønter')
     await assertText(page, 'Hornfisk')
     await assertText(page, 'Læs om valutaen på bral.dk')
-    await assertText(page, 'Se BøsseTennisGolf-siden')
+    await assertNoMemberOnlyTerm(page)
     await assertAbsent(page, 'Skovtur')
     await assertAbsent(page, 'Fuglekiggeri')
     await page.waitForFunction(
@@ -234,6 +242,7 @@ async function runOnce() {
         if (route === 'aktiviteter') {
           await assertText(next, 'Naturlog')
           await assertText(next, 'Spil')
+          await assertText(next, 'Se BøsseTennisGolf-siden')
         }
         if (route === 'profil') {
           await next.waitForSelector('#fullName', { timeout: 20000 })
