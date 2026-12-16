@@ -32,12 +32,14 @@ function ClubLinkCard({
 
 /**
  * Den offentlige aktivitetsside. Indholdet er klubbens eget, så den kræver
- * hverken login eller medlemskab -- samme regel som i den gamle app.
+ * hverken login eller medlemskab -- samme regel som i den gamle app, bortset
+ * fra turneringskortet, som kun et medlem må se.
  */
 function ActivitiesPage() {
   const activitiesQuery = useActivities()
   const activities = activitiesQuery ?? []
-  const { isAuthenticated } = useConvexAuth()
+  const { isAuthenticated, isLoading } = useConvexAuth()
+  const showMemberLinks = isAuthenticated && !isLoading
 
   return (
     <main className="flex-1 bg-surface-sunken/60 px-4 py-12 sm:px-6 sm:py-16">
@@ -55,37 +57,35 @@ function ActivitiesPage() {
           </p>
         </header>
 
-        <ul
-          aria-label="Klubbens egne"
-          className="mx-auto mt-10 flex max-w-2xl flex-col gap-4"
-        >
-          <ClubLinkCard
-            to="/aktiviteter/btg-turnering"
-            title="BTG turnering"
-            description="Hold styr på kampe, resultater og stilling til klubbens bøssetennisgolf-turneringer."
-          />
-          {/* Naturlog og Spil har ikke egne menupunkter. De står her, og
-              burgermenuen markerer Aktiviteter, mens man er på dem. */}
-          {isAuthenticated && (
-            <>
-              <ClubLinkCard
-                to="/naturlog"
-                title="Naturlog"
-                description="Hvad har vi set derude? Skriv arten, stedet og datoen -- og læg gerne et billede ved."
-              />
-              <ClubLinkCard
-                to="/spil"
-                title="Spil"
-                description="Lidt at give sig til, når regnen sætter ind. Dit bedste resultat ryger på klubbens liste."
-              />
-              <ClubLinkCard
-                to="/lyd"
-                title="Lyd"
-                description="Læg mp3-filer op og lyt til dem i appen."
-              />
-            </>
-          )}
-        </ul>
+        {showMemberLinks && (
+          <ul
+            aria-label="Klubbens egne"
+            className="mx-auto mt-10 flex max-w-2xl flex-col gap-4"
+          >
+            <ClubLinkCard
+              to="/aktiviteter/btg-turnering"
+              title="BTG turnering"
+              description="Hold styr på kampe, resultater og stilling til klubbens bøssetennisgolf-turneringer."
+            />
+            {/* Naturlog og Spil har ikke egne menupunkter. De står her, og
+                burgermenuen markerer Aktiviteter, mens man er på dem. */}
+            <ClubLinkCard
+              to="/naturlog"
+              title="Naturlog"
+              description="Hvad har vi set derude? Skriv arten, stedet og datoen -- og læg gerne et billede ved."
+            />
+            <ClubLinkCard
+              to="/spil"
+              title="Spil"
+              description="Lidt at give sig til, når regnen sætter ind. Dit bedste resultat ryger på klubbens liste."
+            />
+            <ClubLinkCard
+              to="/lyd"
+              title="Lyd"
+              description="Læg mp3-filer op og lyt til dem i appen."
+            />
+          </ul>
+        )}
 
         <section
           className="mt-10"

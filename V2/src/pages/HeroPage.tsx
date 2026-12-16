@@ -3,8 +3,8 @@ import { useConvexAuth } from 'convex/react'
 import { useActivities } from '../features/activities/useActivities'
 
 /**
- * Forsiden. Aktiviteterne er offentligt indhold og hentes uden login; resten af
- * appen kræver et medlemskab.
+ * Forsiden. Aktiviteterne hentes uden login. Et medlemsudtryk i en række
+ * kommer ikke med for en gæst; resten af appen kræver et medlemskab.
  */
 function HeroPage() {
   const location = useLocation()
