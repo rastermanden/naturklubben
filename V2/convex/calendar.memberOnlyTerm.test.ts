@@ -5,9 +5,12 @@ import {
   withAuthUser,
   type TestConvexInstance,
 } from '../test/convexTestAuth'
+import { ConvexError } from 'convex/values'
 import { api, internal } from './_generated/api'
+import { clampActivityLimit } from './calendar'
+import { containsMemberOnlyTerm, MEMBER_ONLY_TERM } from './memberOnlyTerm'
 
-const TERM = /b[øo]sse\s*-?tennis/i
+const TERM = MEMBER_ONLY_TERM
 const DAY = 24 * 60 * 60 * 1000
 
 async function seedActivity(
@@ -66,6 +69,61 @@ async function seedPublicEvent(
   })
 }
 
+describe('medlemsudtrykket', () => {
+  it('rammer mellemrum, bindestreg og understreg, ikke forkortelsen', () => {
+    for (const value of [
+      'bøssetennisgolf',
+      'BøsseTennisGolf',
+      'bøsse tennis golf',
+      'bosse-tennis',
+      'bøssen tennis',
+      'bøsse_tennis',
+      'bøsse--tennis',
+      'bøsse–tennis',
+      'bøsse—tennis',
+      'bøsse\u00a0tennis',
+      'bøsse\u2011tennis',
+      'bøsse/tennis',
+    ]) {
+      expect(containsMemberOnlyTerm(value), value).toBe(true)
+    }
+    expect(containsMemberOnlyTerm('BTG-turneringer')).toBe(false)
+    expect(containsMemberOnlyTerm('bøsse')).toBe(false)
+    expect(containsMemberOnlyTerm('tennis')).toBe(false)
+    expect(containsMemberOnlyTerm(null)).toBe(false)
+    expect(MEMBER_ONLY_TERM.test(MEMBER_ONLY_TERM.source)).toBe(false)
+  })
+
+  it('kræver et ikke-negativt heltal og klemmer over loftet', async () => {
+    const t = createTestConvex()
+    await seedActivity(t, {
+      title: 'Hornfisk',
+      description: 'Ture ved kysten.',
+      sortOrder: 1,
+    })
+
+    await expect(
+      t.query(api.calendar.activities, { limit: -1 }),
+    ).rejects.toThrow('ACTIVITY_LIMIT_INVALID')
+    await expect(
+      t.query(api.calendar.activities, { limit: 1.5 }),
+    ).rejects.toThrow('ACTIVITY_LIMIT_INVALID')
+
+    expect(clampActivityLimit(undefined)).toBe(200)
+    expect(clampActivityLimit(0)).toBe(0)
+    expect(clampActivityLimit(3)).toBe(3)
+    expect(clampActivityLimit(10_000)).toBe(200)
+    expect(() => clampActivityLimit(Number.POSITIVE_INFINITY)).toThrow(
+      ConvexError,
+    )
+
+    const rows = await t.query(api.calendar.activities, { limit: 10_000 })
+    expect(rows.map((activity) => activity.title)).toEqual(['Hornfisk'])
+    const none = await t.query(api.calendar.activities, { limit: 0 })
+    expect(none).toEqual([])
+  })
+})
+
 describe('medlemsudtryk i offentlige svar', () => {
   it('udelader aktiviteter for en gæst og giver dem til et medlem', async () => {
     const t = createTestConvex()
@@ -92,6 +150,21 @@ describe('medlemsudtryk i offentlige svar', () => {
       title: 'Bøsse-tennis',
       description: 'Kort.',
       sortOrder: 4,
+    })
+    await seedActivity(t, {
+      title: 'bøssen tennis',
+      description: 'Ekstra.',
+      sortOrder: 7,
+    })
+    await seedActivity(t, {
+      title: 'bøsse_tennis',
+      description: 'Ekstra.',
+      sortOrder: 8,
+    })
+    await seedActivity(t, {
+      title: 'bøsse–tennis',
+      description: 'Ekstra.',
+      sortOrder: 9,
     })
     await seedActivity(t, {
       title: 'Hornfisk',

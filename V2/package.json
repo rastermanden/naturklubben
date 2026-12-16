@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "check:public-bundle": "node --experimental-strip-types scripts/checkPublicBundle.ts",
     "convex:dev": "convex dev",
     "convex:deploy": "convex deploy"
   },

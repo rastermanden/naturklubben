@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MEMBER_ONLY_TERM } from '../../convex/memberOnlyTerm'
 
 const auth = vi.hoisted(() => ({
   isAuthenticated: false,
@@ -59,7 +60,7 @@ describe('aktivitetslinks', () => {
       screen.queryByRole('link', { name: /Se BøsseTennisGolf-siden/ }),
     ).toBeNull()
     expect(screen.queryByRole('link', { name: /Lyd/ })).toBeNull()
-    expect(document.body.textContent ?? '').not.toMatch(/b[øo]sse\s*-?tennis/i)
+    expect(document.body.textContent ?? '').not.toMatch(MEMBER_ONLY_TERM)
   })
 
   it('viser turneringslinket for et medlem', () => {

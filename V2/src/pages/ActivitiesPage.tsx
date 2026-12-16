@@ -65,7 +65,7 @@ function ActivitiesPage() {
             <ClubLinkCard
               to="/aktiviteter/btg-turnering"
               title="BTG turnering"
-              description="Hold styr på kampe, resultater og stilling til klubbens bøssetennisgolf-turneringer."
+              description="Hold styr på kampe, resultater og stilling til klubbens BTG-turneringer."
             />
             {/* Naturlog og Spil har ikke egne menupunkter. De står her, og
                 burgermenuen markerer Aktiviteter, mens man er på dem. */}
