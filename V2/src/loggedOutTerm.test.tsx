@@ -2,9 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getFunctionName } from 'convex/server'
 import { MemoryRouter } from 'react-router-dom'
+import { MEMBER_ONLY_TERM } from '../convex/memberOnlyTerm'
 import { ThemeProvider } from './features/theme/ThemeProvider'
-
-const TERM = /b[øo]sse\s*-?tennis/i
 
 vi.mock('convex/react', () => ({
   useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
@@ -102,9 +101,9 @@ function renderLoggedOut(path: string) {
 }
 
 function assertTermAbsent(root: HTMLElement) {
-  expect(root.textContent ?? '').not.toMatch(TERM)
-  expect(root.innerHTML).not.toMatch(TERM)
-  expect(document.title).not.toMatch(TERM)
+  expect(root.textContent ?? '').not.toMatch(MEMBER_ONLY_TERM)
+  expect(root.innerHTML).not.toMatch(MEMBER_ONLY_TERM)
+  expect(document.title).not.toMatch(MEMBER_ONLY_TERM)
 }
 
 describe('gæst ser ikke medlemsudtrykket', () => {

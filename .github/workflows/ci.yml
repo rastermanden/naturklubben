@@ -42,3 +42,13 @@ jobs:
       - name: Format check
         working-directory: V2
         run: npx prettier --check .
+
+      # Bygger den udgivne klient og afviser bundtet, hvis medlemsudtrykket
+      # ligger i en fil, gæster henter. Adressen er en pladsholder, ikke et
+      # deployment, og bruges kun så Vite kan inline en URL.
+      - name: Public bundle
+        working-directory: V2
+        env:
+          VITE_CONVEX_URL: https://check.convex.cloud
+          VITE_BASE_PATH: /
+        run: npm run check:public-bundle

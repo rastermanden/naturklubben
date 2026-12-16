@@ -68,7 +68,9 @@ async function assertAbsent(page, text) {
 
 async function assertNoMemberOnlyTerm(page) {
   const found = await page.evaluate(() =>
-    /b[øo]sse\s*-?tennis/i.test(document.body?.innerText ?? ''),
+    /b[øo]ssen?[\s\p{P}_\u00a0\u2010-\u2015]*tennis/iu.test(
+      document.body?.innerText ?? '',
+    ),
   )
   if (found) throw new Error('Medlemsudtrykket stod på siden uden login')
 }

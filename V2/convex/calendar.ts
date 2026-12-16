@@ -275,6 +275,18 @@ async function requireEvent(ctx: QueryCtx, eventId: Id<'events'>) {
 /** Loftet for aktivitetslisten. Tabellen er klubbens egen, ikke en strøm. */
 const ACTIVITY_SCAN_LIMIT = 200
 
+/**
+ * `limit` skal være et ikke-negativt heltal. Over loftet klemmes det ned,
+ * så et kald ikke kan bede om en ubegrænset læsning.
+ */
+export function clampActivityLimit(limit: number | undefined): number {
+  if (limit === undefined) return ACTIVITY_SCAN_LIMIT
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new ConvexError('ACTIVITY_LIMIT_INVALID')
+  }
+  return Math.min(limit, ACTIVITY_SCAN_LIMIT)
+}
+
 function activityNamesMemberOnlyTerm(activity: {
   title: string
   description: string
@@ -302,7 +314,7 @@ export const activities = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const profile = await currentProfile(ctx)
-    const limit = args.limit ?? ACTIVITY_SCAN_LIMIT
+    const limit = clampActivityLimit(args.limit)
     // En gæst skal kunne fylde forsiden, selv om en skjult række ligger
     // forrest. Medlemmer læser præcis `limit`, som før.
     const rows = await ctx.db
