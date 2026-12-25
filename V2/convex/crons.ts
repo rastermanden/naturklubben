@@ -76,7 +76,7 @@ crons.cron(
 crons.interval(
   'cancel-stale-shop-orders',
   { hours: 1 },
-  internal.shop.cancelStalePendingOrders,
+  internal.shopCheckout.cancelStalePendingOrders,
 )
 
 export default crons

@@ -546,7 +546,14 @@ export const markOrderPaid = internalMutation({
     ) {
       return { duplicate: true, orderId: order._id }
     }
-    if (order.status !== 'pending') {
+    if (order.status === 'cancelled') {
+      if (
+        !order.stripeSessionId ||
+        order.stripeSessionId !== args.stripeSessionId
+      ) {
+        throw new ConvexError('SHOP_ORDER_NOT_PENDING')
+      }
+    } else if (order.status !== 'pending') {
       throw new ConvexError('SHOP_ORDER_NOT_PENDING')
     }
     if (args.currency !== 'dkk' || order.currency !== 'dkk') {
@@ -849,29 +856,18 @@ export async function clearMemberShop(
   }
 }
 
-export const cancelStalePendingOrders = internalMutation({
+export const pendingOrdersForCleanup = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const now = Date.now()
     const pending = await ctx.db
       .query('shopOrders')
       .withIndex('by_status', (q) => q.eq('status', 'pending'))
-      .collect()
-    let cancelled = 0
-    for (const order of pending) {
-      const age = now - order.createdAt
-      const stale =
-        age > 25 * 60 * 60 * 1000 ||
-        (!order.stripeSessionId && age > 15 * 60 * 1000)
-      if (!stale) continue
-      await ctx.db.patch(order._id, { status: 'cancelled' })
-      if (await profileIsGone(ctx, order.profileId)) {
-        const row = await ctx.db.get(order._id)
-        if (row) await anonymizeShopOrder(ctx, row)
-      }
-      cancelled += 1
-    }
-    return { cancelled }
+      .take(100)
+    return pending.map((order) => ({
+      orderId: order._id,
+      createdAt: order.createdAt,
+      stripeSessionId: order.stripeSessionId ?? null,
+    }))
   },
 })
 

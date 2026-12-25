@@ -90,6 +90,9 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
           amountOre: order.amountOre,
           fetchImpl: fetch,
         })
+        if (lookup.state === 'pending') {
+          return new Response('Refund pending', { status: 500 })
+        }
         refundId = lookup.state === 'full' ? (lookup.refundId ?? '') : ''
       } catch {
         return new Response('Refund lookup failed', { status: 500 })
