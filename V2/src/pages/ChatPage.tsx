@@ -134,6 +134,7 @@ function ChatRoomView({
   >([])
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
   const [compressProgress, setCompressProgress] = useState<number | null>(null)
+  const [compressActive, setCompressActive] = useState(false)
   const [audioNotice, setAudioNotice] = useState<string | null>(null)
   const [isSending, setIsSending] = useState(false)
   const [draft, setDraft] = useState('')
@@ -425,6 +426,7 @@ function ChatRoomView({
     syncPendingFiles(keep)
     setUploadProgress(null)
     setCompressProgress(null)
+    setCompressActive(false)
   }
 
   useEffect(() => {
@@ -477,6 +479,9 @@ function ChatRoomView({
     for (let index = 0; index < snapshot.length; index += 1) {
       const item = snapshot[index]
       if (item === undefined) continue
+      if (abort.signal.aborted) {
+        throw new Error('Upload blev annulleret.')
+      }
       if (item.storageId !== undefined) {
         uploaded.push({ storageId: item.storageId, kind: item.kind })
         continue
@@ -485,10 +490,15 @@ function ChatRoomView({
       const prepared = await prepareChatMedia(item.file, {
         signal: abort.signal,
         onProgress: (progress) => {
+          setCompressActive(true)
           setCompressProgress(progress.progress)
         },
       })
       setCompressProgress(null)
+      setCompressActive(false)
+      if (abort.signal.aborted) {
+        throw new Error('Upload blev annulleret.')
+      }
       if (prepared.audioDropped) {
         setAudioNotice('Videoen blev gemt uden lyd.')
       }
@@ -498,6 +508,7 @@ function ChatRoomView({
           prepared.blob,
           prepared.mimeType,
           (ratio) => setUploadProgress((index + ratio * 0.8) / snapshot.length),
+          abort.signal,
         )
         let thumbnailStorageId: Id<'_storage'> | undefined
         if (prepared.thumbnail !== null) {
@@ -505,6 +516,8 @@ function ChatRoomView({
             () => generateUploadUrl({ room }),
             prepared.thumbnail,
             prepared.thumbnail.type || 'image/jpeg',
+            undefined,
+            abort.signal,
           )
         }
         const registered = await registerUpload({
@@ -612,8 +625,11 @@ function ChatRoomView({
     void (async () => {
       try {
         const attachments = hasMedia ? await uploadPendingFiles(snapshot) : []
+        if (compressAbortRef.current?.signal.aborted) {
+          throw new Error('Upload blev annulleret.')
+        }
         if (hasMedia) {
-          setDraft('')
+          setDraft((current) => (current === draftSnapshot ? '' : current))
           setCaret(0)
           setPickedMentionIds([])
         }
@@ -631,6 +647,7 @@ function ChatRoomView({
       } catch (caught) {
         setUploadProgress(null)
         setCompressProgress(null)
+        setCompressActive(false)
         setSendError(
           chatMediaErrorMessage(
             caught,
@@ -1187,7 +1204,7 @@ function ChatRoomView({
               ))}
             </ul>
           )}
-          {compressProgress !== null && (
+          {compressActive && (
             <p role="status" className="text-sm text-ink-muted">
               Komprimerer video…
               {compressProgress !== null && compressProgress > 0
@@ -1202,7 +1219,7 @@ function ChatRoomView({
               </button>
             </p>
           )}
-          {uploadProgress !== null && compressProgress === null && (
+          {uploadProgress !== null && !compressActive && (
             <p role="status" className="text-sm text-ink-muted">
               Lægger filer op… {Math.round(uploadProgress * 100)}%
             </p>

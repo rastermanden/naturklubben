@@ -202,15 +202,46 @@ export function chatMediaErrorMessage(
   error: unknown,
   fallback: string,
 ): string {
+  const raw =
+    typeof error === 'string'
+      ? error
+      : typeof error === 'object' &&
+          error !== null &&
+          'data' in error &&
+          typeof (error as { data?: unknown }).data === 'string'
+        ? (error as { data: string }).data
+        : error instanceof Error
+          ? error.message
+          : null
+  const knownCodes = [
+    'CHAT_UPLOAD_NOT_FOUND',
+    'CHAT_ATTACHMENT_NOT_FOUND',
+    'CHAT_UPLOAD_UNSUPPORTED_TYPE',
+    'CHAT_UPLOAD_EMPTY',
+    'CHAT_IMAGE_TOO_LARGE',
+    'CHAT_VIDEO_TOO_LARGE',
+    'CHAT_THUMBNAIL_INVALID',
+    'CHAT_UPLOAD_ALREADY_USED',
+    'CHAT_ATTACHMENT_ALREADY_USED',
+    'CHAT_TOO_MANY_UPLOADS',
+    'CHAT_TOO_MANY_ATTACHMENTS',
+    'CHAT_ATTACHMENT_NOT_OWNER',
+    'CHAT_ATTACHMENT_WRONG_ROOM',
+    'CHAT_ATTACHMENT_DUPLICATE',
+    'CHAT_ATTACHMENT_ACTION_FORBIDDEN',
+    'MESSAGE_SEND_INVALID_CONTENT',
+    'NOT_ADMIN',
+    'NOT_A_MEMBER',
+    'PHOTO_NOT_AN_IMAGE',
+    'PHOTO_TOO_LARGE',
+    'PHOTO_ENCODE',
+    'PHOTO_DIMENSIONS',
+  ]
   const code =
-    typeof error === 'object' &&
-    error !== null &&
-    'data' in error &&
-    typeof (error as { data?: unknown }).data === 'string'
-      ? (error as { data: string }).data
-      : error instanceof Error
-        ? error.message
-        : null
+    raw === null
+      ? null
+      : (knownCodes.find((known) => raw === known || raw.includes(known)) ??
+        raw)
   switch (code) {
     case 'CHAT_UPLOAD_NOT_FOUND':
     case 'CHAT_ATTACHMENT_NOT_FOUND':
@@ -276,10 +307,19 @@ export async function postChatFile(
   blob: Blob,
   contentType: string,
   onProgress?: (ratio: number) => void,
+  signal?: AbortSignal,
 ): Promise<Id<'_storage'>> {
+  if (signal?.aborted) {
+    throw new Error('Upload blev annulleret.')
+  }
   const { uploadUrl } = await generateUploadUrl()
   const storageId = await new Promise<Id<'_storage'>>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
+    const onAbort = () => {
+      xhr.abort()
+      reject(new Error('Upload blev annulleret.'))
+    }
+    signal?.addEventListener('abort', onAbort)
     xhr.open('POST', uploadUrl)
     xhr.setRequestHeader('Content-Type', contentType)
     xhr.upload.onprogress = (event) => {
@@ -288,6 +328,7 @@ export async function postChatFile(
       }
     }
     xhr.onload = () => {
+      signal?.removeEventListener('abort', onAbort)
       if (xhr.status < 200 || xhr.status >= 300) {
         reject(new Error('CHAT_UPLOAD_NOT_FOUND'))
         return
@@ -305,7 +346,14 @@ export async function postChatFile(
         reject(new Error('CHAT_UPLOAD_NOT_FOUND'))
       }
     }
-    xhr.onerror = () => reject(new Error('Failed to fetch'))
+    xhr.onerror = () => {
+      signal?.removeEventListener('abort', onAbort)
+      reject(new Error('Failed to fetch'))
+    }
+    xhr.onabort = () => {
+      signal?.removeEventListener('abort', onAbort)
+      reject(new Error('Upload blev annulleret.'))
+    }
     xhr.send(blob)
   })
   onProgress?.(1)

@@ -304,6 +304,10 @@ export function isRetryableSendError(error: unknown): boolean {
 
 /** Kort, læsbar tekst til den fejlede besked -- og til skærmlæseren. */
 export function errorText(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'data' in error) {
+    const data = (error as { data?: unknown }).data
+    if (typeof data === 'string' && data.trim()) return data
+  }
   if (error instanceof Error) return error.message
   if (typeof error === 'string') return error
   if (typeof error === 'object' && error !== null) {

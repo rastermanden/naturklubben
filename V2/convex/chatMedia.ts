@@ -201,12 +201,11 @@ export const registerUpload = mutation({
 
     const unclaimed = await ctx.db
       .query('chatUploads')
-      .withIndex('by_uploader', (q) => q.eq('uploaderId', profile._id))
-      .collect()
-    if (
-      unclaimed.filter((row) => row.messageId === undefined).length >=
-      MAX_UNCLAIMED_UPLOADS
-    ) {
+      .withIndex('by_uploader_and_message', (q) =>
+        q.eq('uploaderId', profile._id).eq('messageId', undefined),
+      )
+      .take(MAX_UNCLAIMED_UPLOADS)
+    if (unclaimed.length >= MAX_UNCLAIMED_UPLOADS) {
       await deleteUnownedChatFiles(ctx, [
         args.storageId,
         args.thumbnailStorageId,

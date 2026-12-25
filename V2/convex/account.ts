@@ -981,23 +981,32 @@ async function exportMessages(ctx: QueryCtx, profileId: Id<'profiles'>) {
     .filter((q) => q.eq(q.field('authorId'), profileId))
     .collect()
 
-  return messages
-    .sort((left, right) => left.createdAt - right.createdAt)
-    .map((message) => ({
-      id: message._id,
-      room: message.room,
-      content: message.content,
-      createdAt: message.createdAt,
-      writtenAt: message.writtenAt ?? null,
-      replyToMessageId: message.replyToId ?? null,
-      deletedAt: message.deletedAt ?? null,
-      attachments: (message.attachments ?? []).map((attachment) => ({
-        kind: attachment.kind,
-        mimeType: attachment.mimeType,
-        width: attachment.width ?? null,
-        height: attachment.height ?? null,
+  return await Promise.all(
+    messages
+      .sort((left, right) => left.createdAt - right.createdAt)
+      .map(async (message) => ({
+        id: message._id,
+        room: message.room,
+        content: message.content,
+        createdAt: message.createdAt,
+        writtenAt: message.writtenAt ?? null,
+        replyToMessageId: message.replyToId ?? null,
+        deletedAt: message.deletedAt ?? null,
+        attachments: await Promise.all(
+          (message.attachments ?? []).map(async (attachment) => ({
+            kind: attachment.kind,
+            mimeType: attachment.mimeType,
+            width: attachment.width ?? null,
+            height: attachment.height ?? null,
+            url: await ctx.storage.getUrl(attachment.storageId),
+            thumbnailUrl:
+              attachment.thumbnailStorageId === undefined
+                ? null
+                : await ctx.storage.getUrl(attachment.thumbnailStorageId),
+          })),
+        ),
       })),
-    }))
+  )
 }
 
 /**

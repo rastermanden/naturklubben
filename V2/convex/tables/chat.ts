@@ -139,6 +139,7 @@ export const chatTables = {
     .index('by_storage_id', ['storageId'])
     .index('by_thumbnail_storage_id', ['thumbnailStorageId'])
     .index('by_uploader', ['uploaderId'])
+    .index('by_uploader_and_message', ['uploaderId', 'messageId'])
     .index('by_created_at', ['createdAt'])
     .index('by_message', ['messageId'])
     .index('by_message_and_created_at', ['messageId', 'createdAt']),

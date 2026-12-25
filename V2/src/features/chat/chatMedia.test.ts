@@ -64,6 +64,12 @@ describe('chatMediaErrorMessage', () => {
     expect(chatMediaErrorMessage(new Error('UNKNOWN_CODE'), 'fallback')).toBe(
       'fallback',
     )
+    expect(
+      chatMediaErrorMessage(
+        'Uncaught ConvexError: CHAT_ATTACHMENT_WRONG_ROOM',
+        'fallback',
+      ),
+    ).toBe('Filen hører til et andet rum.')
   })
 })
 

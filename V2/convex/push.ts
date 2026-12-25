@@ -10,6 +10,7 @@ import { internal } from './_generated/api'
 import { ConvexError, v } from 'convex/values'
 import { currentUserId, requireProfile, requireWritableProfile } from './authz'
 import { notificationKind, type NotificationKind } from './tables/notifications'
+import { previewOfChatAttachments } from './chatMedia'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -778,19 +779,7 @@ export function previewOfChatMessage(
 ): string {
   const trimmed = content.trim().replace(/\s+/g, ' ')
   const source =
-    trimmed.length > 0
-      ? trimmed
-      : attachments === undefined || attachments.length === 0
-        ? ''
-        : attachments.every((item) => item.kind === 'video')
-          ? attachments.length === 1
-            ? '🎬 Video'
-            : '🎬 Videoer'
-          : attachments.every((item) => item.kind === 'image')
-            ? attachments.length === 1
-              ? '📷 Billede'
-              : '📷 Billeder'
-            : '📷 Billede og video'
+    trimmed.length > 0 ? trimmed : previewOfChatAttachments(attachments)
   return source.length > CHAT_PREVIEW_MAX_LENGTH
     ? `${source.slice(0, CHAT_PREVIEW_MAX_LENGTH - 1)}…`
     : source

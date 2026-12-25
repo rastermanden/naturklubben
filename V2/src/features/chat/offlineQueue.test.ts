@@ -329,5 +329,8 @@ describe('errorText', () => {
       'Fejl fra serveren',
     )
     expect(errorText({})).toBe('Ukendt fejl')
+    expect(
+      errorText({ data: 'CHAT_VIDEO_TOO_LARGE', message: 'Server Error' }),
+    ).toBe('CHAT_VIDEO_TOO_LARGE')
   })
 })

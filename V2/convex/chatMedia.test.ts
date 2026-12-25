@@ -69,6 +69,57 @@ describe('preview af chatmedie', () => {
       previewOfChatAttachments([{ kind: 'image' }, { kind: 'image' }]),
     ).toBe('📷 Billeder')
   })
+
+  it('giver omtale-mail medie-tekst når beskeden ikke har tekst', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const assistantUserId = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert('users', {
+        email: 'naturklubben-test@agentmail.to',
+      })
+      await ctx.db.insert('authAccounts', {
+        userId,
+        provider: 'password',
+        providerAccountId: 'naturklubben-test@agentmail.to',
+        secret: 'not-a-real-secret',
+      })
+      return await ctx.db.insert('profiles', {
+        userId,
+        fullName: 'Grok Bot',
+        isAdmin: true,
+        chatColor: '#16a34a',
+        causes: [],
+        chatNotificationPreference: 'all',
+        featureNotificationsEnabled: true,
+        createdAt: 1,
+      })
+    })
+    const asMember = await withAuthUser(t, member.userId)
+    const storageId = await storeFile(t, 'jpeg-a', 'image/jpeg')
+    const storageId2 = await storeFile(t, 'jpeg-b', 'image/jpeg')
+    await asMember.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId,
+    })
+    await asMember.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId: storageId2,
+    })
+    const sent = await asMember.mutation(api.chat.sendMessage, {
+      clientId: 'mention-medie',
+      room: 'general',
+      content: '',
+      mentions: [assistantUserId],
+      attachments: [{ storageId }, { storageId: storageId2 }],
+    })
+    const detail = await t.query(internal.assistantMentionMail.detail, {
+      messageId: sent.messageId,
+    })
+    expect(detail?.content).toBe('📷 Billeder')
+  })
 })
 
 describe('chatMedia autorisation og ejerskab', () => {
@@ -241,6 +292,42 @@ describe('chatMedia autorisation og ejerskab', () => {
     expect(message?.authorId).toBeUndefined()
     expect(message?.content).toBe('Farvel')
     expect(message?.attachments).toEqual([])
+  })
+
+  it('markerer en medie-only besked som slettet ved kontosletning', async () => {
+    const t = setup()
+    const owner = await seedMember(t, {
+      email: 'ejer@example.com',
+      fullName: 'Ejer',
+      isAdmin: true,
+    })
+    await seedMember(t, {
+      email: 'anden-admin@example.com',
+      fullName: 'Anden admin',
+      isAdmin: true,
+    })
+    const asOwner = await withAuthUser(t, owner.userId)
+    const storageId = await storeFile(t, 'jpeg-bytes', 'image/jpeg')
+    await asOwner.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId,
+    })
+    const sent = await asOwner.mutation(api.chat.sendMessage, {
+      clientId: 'konto-medie',
+      room: 'general',
+      content: '',
+      attachments: [{ storageId }],
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.patch(owner.profileId, { deletionReservedAt: Date.now() })
+    })
+    await t.mutation(internal.account.completeDeletion, {
+      profileId: owner.profileId,
+    })
+    const message = await t.run((ctx) => ctx.db.get(sent.messageId))
+    expect(message?.deletedAt).toEqual(expect.any(Number))
+    expect(message?.attachments).toEqual([])
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).toBeNull()
   })
 
   it('afviser SVG, tomme filer, ugyldige miniaturer og for store billeder', async () => {
