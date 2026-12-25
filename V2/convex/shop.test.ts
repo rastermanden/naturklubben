@@ -1251,7 +1251,10 @@ describe('fjerde review', () => {
         createdAt: Date.now() - 16 * 60 * 1000,
       })
     })
-    const cleaned = await t.mutation(internal.shop.cancelStalePendingOrders, {})
+    const cleaned = await t.action(
+      internal.shopCheckout.cancelStalePendingOrders,
+      {},
+    )
     expect(cleaned.cancelled).toBe(1)
     expect(
       (await t.run(async (ctx) => await ctx.db.get(orderId)))?.status,
@@ -1304,5 +1307,191 @@ describe('fjerde review', () => {
           ),
       }),
     ).rejects.toThrow('SHIPMONDO_LOOKUP_FAILED')
+  })
+})
+
+describe('opfølgning før betaling', () => {
+  async function pendingWithSession(
+    t: Test,
+    profileId: Awaited<ReturnType<typeof seedMember>>['profileId'],
+    sessionId: string,
+    createdAt: number,
+  ) {
+    const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+    })
+    await t.mutation(internal.shop.attachStripeSession, {
+      orderId,
+      stripeSessionId: sessionId,
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.patch(orderId, { createdAt })
+    })
+    return orderId
+  }
+
+  it('annullerer kun en gammel session når Stripe siger udløbet eller ubetalt', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const old = Date.now() - 26 * 60 * 60 * 1000
+    const expiredId = await pendingWithSession(
+      t,
+      member.profileId,
+      'cs_exp',
+      old,
+    )
+    const paidId = await pendingWithSession(t, member.profileId, 'cs_paid', old)
+    const errorId = await pendingWithSession(t, member.profileId, 'cs_err', old)
+
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('cs_exp')) {
+        return new Response(
+          JSON.stringify({ status: 'expired', payment_status: 'unpaid' }),
+          { status: 200 },
+        )
+      }
+      if (url.includes('cs_paid')) {
+        return new Response(
+          JSON.stringify({ status: 'complete', payment_status: 'paid' }),
+          { status: 200 },
+        )
+      }
+      throw new Error('network')
+    })
+
+    const cleaned = await t.action(
+      internal.shopCheckout.cancelStalePendingOrders,
+      {},
+    )
+    expect(cleaned.cancelled).toBe(1)
+    expect(cleaned.skipped).toBe(2)
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(expiredId)))?.status,
+    ).toBe('cancelled')
+    expect((await t.run(async (ctx) => await ctx.db.get(paidId)))?.status).toBe(
+      'pending',
+    )
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(errorId)))?.status,
+    ).toBe('pending')
+  })
+
+  it('genopliver en annulleret ordre når den samme Stripe-session er betalt', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await pendingWithSession(
+      t,
+      member.profileId,
+      'cs_revive',
+      Date.now(),
+    )
+    await t.mutation(internal.shop.cancelPendingOrder, { orderId })
+    const paid = await t.mutation(internal.shop.markOrderPaid, {
+      orderId,
+      stripeSessionId: 'cs_revive',
+      stripePaymentIntentId: 'pi_revive',
+      amountOre: 53800,
+      currency: 'dkk',
+    })
+    expect(paid.duplicate).toBe(false)
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(orderId)))?.status,
+    ).toBe('preordered')
+  })
+
+  it('svarer 500 når den fulde refundering stadig er pending', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ id: 're_wait', status: 'pending', amount: 53800 }],
+          }),
+          { status: 200 },
+        ),
+    )
+    const secret = fakeWebhookSecret()
+    const body = JSON.stringify({
+      type: 'charge.refunded',
+      livemode: false,
+      data: {
+        object: {
+          id: 'ch_pending_refund',
+          refunded: true,
+          payment_intent: `pi_test_paid_${orderId}`,
+        },
+      },
+    })
+    const timestamp = Math.floor(Date.now() / 1000)
+    const sig = await hmacSha256Hex(secret, `${timestamp}.${body}`)
+    const response = await t.fetch('/stripe/webhook', {
+      method: 'POST',
+      headers: { 'Stripe-Signature': `t=${timestamp},v1=${sig}` },
+      body,
+    })
+    expect(response.status).toBe(500)
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(orderId)))?.status,
+    ).toBe('preordered')
+  })
+
+  it('rydder højst 100 pending-ordrer pr. kørsel', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const staleAt = Date.now() - 16 * 60 * 1000
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 101; i += 1) {
+        await ctx.db.insert('shopOrders', {
+          profileId: member.profileId,
+          productSlug: 'meshcore-node-2027',
+          productName: 'Naturklubbens egen MeshCore-node',
+          quantity: 1,
+          unitAmountOre: 49900,
+          shippingAmountOre: 3900,
+          amountOre: 53800,
+          currency: 'dkk',
+          status: 'pending',
+          shippingMethod: 'dao_pickup',
+          fullName: 'Test Medlem',
+          email: 'medlem@example.com',
+          address1: 'Skovvej 1',
+          postalCode: '8000',
+          city: 'Aarhus',
+          createdAt: staleAt,
+        })
+      }
+    })
+    const cleaned = await t.action(
+      internal.shopCheckout.cancelStalePendingOrders,
+      {},
+    )
+    expect(cleaned.cancelled).toBe(100)
+    const leftover = await t.run(async (ctx) => {
+      const rows = await ctx.db
+        .query('shopOrders')
+        .withIndex('by_status', (q) => q.eq('status', 'pending'))
+        .collect()
+      return rows.length
+    })
+    expect(leftover).toBe(1)
   })
 })

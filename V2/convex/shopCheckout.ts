@@ -17,8 +17,10 @@ import {
   findStripeFullRefund,
   isProductionConvex,
   refundStripePayment,
+  retrieveStripeCheckoutSession,
   stripeCheckoutEnabled,
   stripeSecretKeyKind,
+  stripeSessionIsExpiredOrUnpaid,
   stripeWebhookEnabled,
 } from './shopStripe'
 import {
@@ -564,5 +566,55 @@ export const adminRecoverStaleClaim = action({
     }
 
     throw new ConvexError('SHOP_RECOVERY_NOTHING')
+  },
+})
+
+export const cancelStalePendingOrders = internalAction({
+  args: {},
+  handler: async (ctx): Promise<{ cancelled: number; skipped: number }> => {
+    const now = Date.now()
+    const pending = await ctx.runQuery(
+      internal.shop.pendingOrdersForCleanup,
+      {},
+    )
+    let cancelled = 0
+    let skipped = 0
+    for (const order of pending) {
+      const age = now - order.createdAt
+      if (!order.stripeSessionId) {
+        if (age <= 15 * 60 * 1000) continue
+        const result = await ctx.runMutation(internal.shop.cancelPendingOrder, {
+          orderId: order.orderId,
+        })
+        if (result.cancelled) cancelled += 1
+        continue
+      }
+      if (age <= 25 * 60 * 60 * 1000) continue
+      const secretKey = env.STRIPE_SECRET_KEY?.trim()
+      if (!secretKey) {
+        skipped += 1
+        continue
+      }
+      let session: { status: string; paymentStatus: string }
+      try {
+        session = await retrieveStripeCheckoutSession({
+          secretKey,
+          sessionId: order.stripeSessionId,
+          fetchImpl: fetch,
+        })
+      } catch {
+        skipped += 1
+        continue
+      }
+      if (!stripeSessionIsExpiredOrUnpaid(session)) {
+        skipped += 1
+        continue
+      }
+      const result = await ctx.runMutation(internal.shop.cancelPendingOrder, {
+        orderId: order.orderId,
+      })
+      if (result.cancelled) cancelled += 1
+    }
+    return { cancelled, skipped }
   },
 })

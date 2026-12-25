@@ -225,6 +225,42 @@ export async function refundStripePayment(input: {
   return { refundId: data.id }
 }
 
+export async function retrieveStripeCheckoutSession(input: {
+  secretKey: string
+  sessionId: string
+  fetchImpl: typeof fetch
+}): Promise<{ status: string; paymentStatus: string }> {
+  const response = await input.fetchImpl(
+    `${STRIPE_API_BASE}/checkout/sessions/${encodeURIComponent(input.sessionId)}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${input.secretKey.trim()}` },
+      signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+    },
+  )
+  const data = (await response.json().catch(() => null)) as {
+    status?: unknown
+    payment_status?: unknown
+  } | null
+  if (
+    !response.ok ||
+    typeof data?.status !== 'string' ||
+    typeof data?.payment_status !== 'string'
+  ) {
+    throw new Error('STRIPE_SESSION_LOOKUP_FAILED')
+  }
+  return { status: data.status, paymentStatus: data.payment_status }
+}
+
+export function stripeSessionIsExpiredOrUnpaid(session: {
+  status: string
+  paymentStatus: string
+}): boolean {
+  if (session.paymentStatus === 'paid') return false
+  if (session.status === 'open') return false
+  return session.status === 'expired' || session.paymentStatus === 'unpaid'
+}
+
 export async function findStripeFullRefund(input: {
   secretKey: string
   paymentIntentId: string
