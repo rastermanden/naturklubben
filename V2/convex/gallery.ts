@@ -795,7 +795,19 @@ async function isStorageOwned(
     .query('badges')
     .withIndex('by_print_storage_id', (q) => q.eq('printStorageId', storageId))
     .first()
-  return byBadgePrint !== null
+  if (byBadgePrint !== null) return true
+  const byChat = await ctx.db
+    .query('chatUploads')
+    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
+    .first()
+  if (byChat !== null) return true
+  const byChatThumb = await ctx.db
+    .query('chatUploads')
+    .withIndex('by_thumbnail_storage_id', (q) =>
+      q.eq('thumbnailStorageId', storageId),
+    )
+    .first()
+  return byChatThumb !== null
 }
 
 async function deleteUnownedStorage(

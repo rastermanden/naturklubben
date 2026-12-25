@@ -6,6 +6,7 @@ import { currentUserId, requireProfile } from './authz'
 import { removePhotoFromAlbum, photoFileUrl, videoFileUrl } from './gallery'
 import { audioFileUrl } from './audio'
 import { clearMemberShop, exportMemberShop, shopBlocksDeletion } from './shop'
+import { clearMemberChatMedia } from './chatMedia'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -785,6 +786,7 @@ async function clearMemberCalendar(
  * konto. Kommer der et indeks senere, er det stedet at bruge det.
  */
 async function clearMemberChat(ctx: MutationCtx, profileId: Id<'profiles'>) {
+  await clearMemberChatMedia(ctx, profileId)
   const messages = await ctx.db.query('messages').collect()
   for (const message of messages) {
     const asAuthor = message.authorId === profileId

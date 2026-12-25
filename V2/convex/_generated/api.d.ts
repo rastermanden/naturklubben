@@ -24,6 +24,7 @@ import type * as bracket from "../bracket.js";
 import type * as calendar from "../calendar.js";
 import type * as calendarFeed from "../calendarFeed.js";
 import type * as chat from "../chat.js";
+import type * as chatMedia from "../chatMedia.js";
 import type * as chatPolls from "../chatPolls.js";
 import type * as crons from "../crons.js";
 import type * as datePolls from "../datePolls.js";
@@ -88,6 +89,7 @@ declare const fullApi: ApiFromModules<{
   calendar: typeof calendar;
   calendarFeed: typeof calendarFeed;
   chat: typeof chat;
+  chatMedia: typeof chatMedia;
   chatPolls: typeof chatPolls;
   crons: typeof crons;
   datePolls: typeof datePolls;

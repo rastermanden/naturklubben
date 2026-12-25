@@ -11,6 +11,13 @@ import { chatRooms, reactionEmojis } from './tables/chat'
 import { pollViewForMessage } from './chatPolls'
 import { messageMentionsAssistant } from './assistantMention'
 import { findAssistantProfileId } from './assistantMentionMail'
+import {
+  attachmentViews,
+  claimChatAttachments,
+  deleteMessageAttachments,
+  markChatUploadsClaimed,
+  previewOfChatAttachments,
+} from './chatMedia'
 
 /**
  * Chatten: beskeder, svar, reaktioner, mentions, søgning, tilstedeværelse og
@@ -268,7 +275,12 @@ async function messageView(
               parent.authorId === undefined
                 ? 'Tidligere medlem'
                 : await profileName(ctx, cache, parent.authorId),
-            content: parent.content,
+            content:
+              parent.deletedAt !== undefined
+                ? parent.content
+                : parent.content.trim().length > 0
+                  ? parent.content
+                  : previewOfChatAttachments(parent.attachments),
             deleted: parent.deletedAt !== undefined,
           },
     reactions: REACTION_EMOJI_ORDER.filter((emoji) =>
@@ -283,6 +295,7 @@ async function messageView(
       }
     }),
     poll: isDeleted ? null : await pollViewForMessage(ctx, message._id, viewer),
+    attachments: isDeleted ? [] : await attachmentViews(ctx, message),
   }
 }
 
@@ -658,6 +671,13 @@ export const sendMessage = mutation({
     mentions: v.optional(v.array(v.id('profiles'))),
     replyToId: v.optional(v.union(v.id('messages'), v.null())),
     writtenAt: v.optional(v.number()),
+    attachments: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id('_storage'),
+        }),
+      ),
+    ),
   },
   handler: async (ctx, args) => {
     const profile = await requireWritableProfile(ctx)
@@ -666,8 +686,16 @@ export const sendMessage = mutation({
     if (args.clientId.trim().length === 0) {
       throw new ConvexError('MESSAGE_SEND_MISSING_CLIENT_ID')
     }
-    if (args.content.length < 1 || args.content.length > MESSAGE_MAX_LENGTH) {
+    const attachments = args.attachments ?? []
+    const hasAttachments = attachments.length > 0
+    if (args.content.length > MESSAGE_MAX_LENGTH) {
       throw new ConvexError('MESSAGE_SEND_INVALID_CONTENT')
+    }
+    if (args.content.length < 1 && !hasAttachments) {
+      throw new ConvexError('MESSAGE_SEND_INVALID_CONTENT')
+    }
+    if (hasAttachments && (args.messageType ?? 'text') === 'action') {
+      throw new ConvexError('CHAT_ATTACHMENT_ACTION_FORBIDDEN')
     }
 
     const existing = await ctx.db
@@ -698,6 +726,11 @@ export const sendMessage = mutation({
     }
 
     const mentions = await resolveMentionIds(ctx, args.mentions ?? [])
+    const claimed = await claimChatAttachments(ctx, {
+      profileId: profile._id,
+      room: args.room,
+      attachments,
+    })
     const now = Date.now()
 
     const messageId = await ctx.db.insert('messages', {
@@ -711,7 +744,9 @@ export const sendMessage = mutation({
       writtenAt: Math.min(args.writtenAt ?? now, now),
       ...(replyToId === undefined ? {} : { replyToId }),
       clientId: args.clientId,
+      ...(claimed.length === 0 ? {} : { attachments: claimed }),
     })
+    await markChatUploadsClaimed(ctx, messageId, claimed)
 
     // Søgeindekset skrives i samme mutation som beskeden, så de to ikke kan
     // komme ud af trit.
@@ -767,11 +802,13 @@ export const softDeleteMessage = mutation({
       throw new ConvexError('MESSAGE_DELETE_NOT_AUTHORIZED')
     }
 
+    await deleteMessageAttachments(ctx, message)
     await ctx.db.patch(args.messageId, {
       content: '',
       // En slettet besked har intet indhold tilbage at fremhæve i, så den
       // skal heller ikke blive ved med at pege på de nævnte.
       mentions: [],
+      attachments: [],
       deletedAt: Date.now(),
       deletedBy: profile._id,
     })

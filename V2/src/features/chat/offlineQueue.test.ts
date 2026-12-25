@@ -64,6 +64,24 @@ describe('createQueuedMessage', () => {
       lastError: null,
     })
   })
+
+  it('bevarer storage-id når en allerede uploadet vedhæftning lægges i kø', () => {
+    const created = createQueuedMessage(
+      {
+        ...draft,
+        content: '',
+        attachments: [
+          {
+            storageId: 'kg123' as Id<'_storage'>,
+            kind: 'image',
+          },
+        ],
+      },
+      'c-media',
+      1,
+    )
+    expect(created.attachments).toEqual([{ storageId: 'kg123', kind: 'image' }])
+  })
 })
 
 describe('sortQueue', () => {
