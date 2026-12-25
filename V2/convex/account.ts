@@ -6,6 +6,7 @@ import { currentUserId, requireProfile } from './authz'
 import { removePhotoFromAlbum, photoFileUrl, videoFileUrl } from './gallery'
 import { audioFileUrl } from './audio'
 import { clearMemberShop, exportMemberShop, shopBlocksDeletion } from './shop'
+import { clearMemberChatMedia } from './chatMedia'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -84,6 +85,7 @@ export const PERSONAL_TABLES = [
   'pollVotes',
   'chatPresence',
   'chatReads',
+  'chatUploads',
   'gameScores',
   'badgeNominationApprovals',
   'pushSubscriptions',
@@ -785,6 +787,7 @@ async function clearMemberCalendar(
  * konto. Kommer der et indeks senere, er det stedet at bruge det.
  */
 async function clearMemberChat(ctx: MutationCtx, profileId: Id<'profiles'>) {
+  await clearMemberChatMedia(ctx, profileId)
   const messages = await ctx.db.query('messages').collect()
   for (const message of messages) {
     const asAuthor = message.authorId === profileId
@@ -978,17 +981,32 @@ async function exportMessages(ctx: QueryCtx, profileId: Id<'profiles'>) {
     .filter((q) => q.eq(q.field('authorId'), profileId))
     .collect()
 
-  return messages
-    .sort((left, right) => left.createdAt - right.createdAt)
-    .map((message) => ({
-      id: message._id,
-      room: message.room,
-      content: message.content,
-      createdAt: message.createdAt,
-      writtenAt: message.writtenAt ?? null,
-      replyToMessageId: message.replyToId ?? null,
-      deletedAt: message.deletedAt ?? null,
-    }))
+  return await Promise.all(
+    messages
+      .sort((left, right) => left.createdAt - right.createdAt)
+      .map(async (message) => ({
+        id: message._id,
+        room: message.room,
+        content: message.content,
+        createdAt: message.createdAt,
+        writtenAt: message.writtenAt ?? null,
+        replyToMessageId: message.replyToId ?? null,
+        deletedAt: message.deletedAt ?? null,
+        attachments: await Promise.all(
+          (message.attachments ?? []).map(async (attachment) => ({
+            kind: attachment.kind,
+            mimeType: attachment.mimeType,
+            width: attachment.width ?? null,
+            height: attachment.height ?? null,
+            url: await ctx.storage.getUrl(attachment.storageId),
+            thumbnailUrl:
+              attachment.thumbnailStorageId === undefined
+                ? null
+                : await ctx.storage.getUrl(attachment.thumbnailStorageId),
+          })),
+        ),
+      })),
+  )
 }
 
 /**

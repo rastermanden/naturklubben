@@ -3,6 +3,7 @@ import { httpAction, internalQuery, mutation, query } from './_generated/server'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { requireProfile, requireWritableProfile } from './authz'
+import { deleteStorageIfUnclaimed, isStorageClaimed } from './storageOwnership'
 
 /**
  * Lydfiler: upload, liste, afspilning gennem token-HTTP-handling og sletning.
@@ -171,6 +172,10 @@ export const createClip = mutation({
       return { ok: false, error: 'AUDIO_UPLOAD_NOT_FOUND' }
     }
 
+    if (await isStorageClaimed(ctx, args.storageId)) {
+      return { ok: false, error: 'AUDIO_UPLOAD_NOT_FOUND' }
+    }
+
     const metadata = await ctx.db.system.get(args.storageId)
     if (metadata === null) {
       return { ok: false, error: 'AUDIO_UPLOAD_NOT_FOUND' }
@@ -178,28 +183,28 @@ export const createClip = mutation({
 
     const mime = normalizeAudioMime(metadata.contentType)
     if (mime === null) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { ok: false, error: 'AUDIO_NOT_MP3' }
     }
 
     if (metadata.size <= 0) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { ok: false, error: 'AUDIO_EMPTY' }
     }
 
     if (metadata.size > MAX_AUDIO_BYTES) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { ok: false, error: 'AUDIO_TOO_LARGE' }
     }
 
     const title = args.title.trim()
     if (title.length === 0) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { ok: false, error: 'AUDIO_TITLE_REQUIRED' }
     }
 
     if (title.length > MAX_AUDIO_TITLE_LENGTH) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { ok: false, error: 'AUDIO_TITLE_TOO_LONG' }
     }
 

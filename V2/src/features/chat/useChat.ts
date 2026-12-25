@@ -214,6 +214,7 @@ export interface SendMessageInput {
   replyToMessageId: Id<'messages'> | null
   messageType?: MessageType
   mentions?: Id<'profiles'>[]
+  attachments?: { storageId: Id<'_storage'>; kind: 'image' | 'video' }[]
 }
 
 /**
@@ -240,6 +241,7 @@ export function useMessages(room: ChatRoom, profileId: Id<'profiles'>) {
       messageType: input.messageType ?? 'text',
       mentions: input.mentions ?? [],
       replyToMessageId: input.replyToMessageId,
+      attachments: input.attachments,
     }),
     [profileId, room],
   )
@@ -256,6 +258,13 @@ export function useMessages(room: ChatRoom, profileId: Id<'profiles'>) {
         mentions: entry.mentions,
         replyToId: entry.replyToMessageId,
         writtenAt: entry.writtenAt,
+        ...(entry.attachments && entry.attachments.length > 0
+          ? {
+              attachments: entry.attachments.map((item) => ({
+                storageId: item.storageId,
+              })),
+            }
+          : {}),
       }),
     deliver: (messageId) => {
       // En besked fra køen er nået frem, mens medlemmet står i rummet.
@@ -293,6 +302,13 @@ export function useMessages(room: ChatRoom, profileId: Id<'profiles'>) {
           messageType: input.messageType ?? 'text',
           mentions: input.mentions ?? [],
           replyToId: input.replyToMessageId,
+          ...(input.attachments && input.attachments.length > 0
+            ? {
+                attachments: input.attachments.map((item) => ({
+                  storageId: item.storageId,
+                })),
+              }
+            : {}),
         })
         return { messageId: result.messageId, inserted: result.inserted }
       } catch (error) {

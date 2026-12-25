@@ -3,6 +3,7 @@ import { readableTextColor } from './constants'
 import { formatRelativeTime } from './formatRelativeTime'
 import type { QueuedMessage, QueuedMessageStatus } from './offlineQueue'
 import type { ChatViewer, MessageView } from './types'
+import { chatAttachmentPreview, chatMediaErrorMessage } from './chatMedia'
 
 const QUEUED_STATUS_TEXT: Record<QueuedMessageStatus, string> = {
   queued: 'Sendes, når du er online',
@@ -40,8 +41,12 @@ export function PendingMessage({
   const color = author?.chatColor ?? '#16a34a'
   const textColor = readableTextColor(color)
   const timestamp = new Date(entry.writtenAt).toLocaleString('da-DK')
+  const previewText =
+    entry.content.trim().length > 0
+      ? entry.content
+      : chatAttachmentPreview(entry.attachments)
   const excerpt =
-    entry.content.length > 40 ? `${entry.content.slice(0, 40)}…` : entry.content
+    previewText.length > 40 ? `${previewText.slice(0, 40)}…` : previewText
 
   return (
     <li
@@ -71,7 +76,10 @@ export function PendingMessage({
             className="font-semibold"
             title={
               entry.status === 'failed'
-                ? (entry.lastError ?? undefined)
+                ? chatMediaErrorMessage(
+                    entry.lastError,
+                    'Beskeden kunne ikke sendes. Prøv igen.',
+                  )
                 : undefined
             }
           >
@@ -83,10 +91,14 @@ export function PendingMessage({
             <p className="text-xs font-semibold">
               Svarer {replyTo.authorName ?? 'Tidligere medlem'}
             </p>
-            <p className="line-clamp-2 opacity-80">{replyTo.content}</p>
+            <p className="line-clamp-2 opacity-80">
+              {replyTo.content.trim() ||
+                chatAttachmentPreview(replyTo.attachments) ||
+                'Den oprindelige besked er ikke tilgængelig.'}
+            </p>
           </blockquote>
         )}
-        <p className="whitespace-pre-wrap break-words">{entry.content}</p>
+        <p className="whitespace-pre-wrap break-words">{previewText}</p>
         <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 text-xs">
           <button
             type="button"

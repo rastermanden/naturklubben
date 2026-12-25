@@ -10,6 +10,7 @@ import { internal } from './_generated/api'
 import { ConvexError, v } from 'convex/values'
 import { currentUserId, requireProfile, requireWritableProfile } from './authz'
 import { notificationKind, type NotificationKind } from './tables/notifications'
+import { previewOfChatAttachments } from './chatMedia'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -772,11 +773,16 @@ export type ChatPushDelivery = {
   payload: ChatPushPayload
 }
 
-export function previewOfChatMessage(content: string): string {
+export function previewOfChatMessage(
+  content: string,
+  attachments?: ReadonlyArray<{ kind: 'image' | 'video' }>,
+): string {
   const trimmed = content.trim().replace(/\s+/g, ' ')
-  return trimmed.length > CHAT_PREVIEW_MAX_LENGTH
-    ? `${trimmed.slice(0, CHAT_PREVIEW_MAX_LENGTH - 1)}…`
-    : trimmed
+  const source =
+    trimmed.length > 0 ? trimmed : previewOfChatAttachments(attachments)
+  return source.length > CHAT_PREVIEW_MAX_LENGTH
+    ? `${source.slice(0, CHAT_PREVIEW_MAX_LENGTH - 1)}…`
+    : source
 }
 
 /**
@@ -913,7 +919,7 @@ export const prepareChatPush = internalQuery({
     if (recipients.length === 0) return []
 
     const sender = await ctx.db.get(senderId)
-    const preview = previewOfChatMessage(message.content)
+    const preview = previewOfChatMessage(message.content, message.attachments)
     const messageId = String(message._id)
 
     return recipients.map(({ subscription, isMentioned }) => ({

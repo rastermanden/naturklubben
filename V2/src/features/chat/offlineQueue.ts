@@ -17,6 +17,12 @@ import type { ChatRoom, MessageType } from './types'
  * appen blev lukket midt i afsendelsen -- giver derfor hverken en dublet eller
  * et overskrevet indhold. I den gamle app var klientens id beskedens
  * primærnøgle; her er det en kolonne med et indeks.
+ *
+ * Vedhæftninger sendes ikke uden forbindelse. Upload kræver net, og en
+ * telefon uden dækning kan ikke lægge filerne i fillageret. Tekstbeskeder
+ * køer som før. Er filerne allerede uploadet, og selve `sendMessage` fejler
+ * med en netværksfejl, gemmer køen storage-id'erne og prøver afsendelsen
+ * igen, når der er forbindelse.
  */
 
 /**
@@ -27,6 +33,11 @@ import type { ChatRoom, MessageType } from './types'
 export const MAX_SEND_ATTEMPTS = 5
 
 export type QueuedMessageStatus = 'queued' | 'sending' | 'failed'
+
+export interface QueuedChatAttachment {
+  storageId: Id<'_storage'>
+  kind: 'image' | 'video'
+}
 
 export interface QueuedMessage {
   /** Klientens eget id; sendes med som `clientId` og gør afsendelsen idempotent. */
@@ -42,6 +53,8 @@ export interface QueuedMessage {
   status: QueuedMessageStatus
   attempts: number
   lastError: string | null
+  /** Sat, når filerne allerede ligger i fillageret. */
+  attachments?: QueuedChatAttachment[]
 }
 
 /** Det, en klient lægger i køen. Resten sættes af `createQueuedMessage`. */
@@ -52,6 +65,7 @@ export interface QueuedDraft {
   messageType?: MessageType
   mentions?: Id<'profiles'>[]
   replyToMessageId?: Id<'messages'> | null
+  attachments?: QueuedChatAttachment[]
 }
 
 export function createQueuedMessage(
@@ -71,6 +85,9 @@ export function createQueuedMessage(
     status: 'queued',
     attempts: 0,
     lastError: null,
+    ...(draft.attachments && draft.attachments.length > 0
+      ? { attachments: draft.attachments }
+      : {}),
   }
 }
 
@@ -287,6 +304,10 @@ export function isRetryableSendError(error: unknown): boolean {
 
 /** Kort, læsbar tekst til den fejlede besked -- og til skærmlæseren. */
 export function errorText(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'data' in error) {
+    const data = (error as { data?: unknown }).data
+    if (typeof data === 'string' && data.trim()) return data
+  }
   if (error instanceof Error) return error.message
   if (typeof error === 'string') return error
   if (typeof error === 'object' && error !== null) {

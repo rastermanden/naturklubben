@@ -11,6 +11,7 @@ import { splitMentions } from './mentions'
 import type { MentionMember } from './mentions'
 import type { MessageView, PollSummary } from './types'
 import { ReadByAvatars, type Reader } from './ReadByAvatars'
+import { MessageAttachments } from './MessageAttachments'
 
 /**
  * Beskedteksten med de nævnte medlemmer fremhævet. Navnet, der fremhæves, er
@@ -292,13 +293,18 @@ export function MessageBubble({
               />
             </p>
           ) : (
-            <p className="whitespace-pre-wrap break-words">
-              <MessageText
-                content={message.content}
-                mentions={message.mentions}
-                members={members}
-              />
-            </p>
+            <>
+              {message.content.trim().length > 0 && (
+                <p className="whitespace-pre-wrap break-words">
+                  <MessageText
+                    content={message.content}
+                    mentions={message.mentions}
+                    members={members}
+                  />
+                </p>
+              )}
+              <MessageAttachments attachments={message.attachments ?? []} />
+            </>
           )}
           {!isDeleted && poll && (
             <PollCard

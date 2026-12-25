@@ -15,6 +15,7 @@ import {
   assistantProfileEmail,
   messageMentionsAssistant,
 } from './assistantMention'
+import { previewOfChatAttachments } from './chatMedia'
 
 type DbCtx = QueryCtx | MutationCtx
 
@@ -68,11 +69,15 @@ export const detail = internalQuery({
       return null
     }
     const author = await ctx.db.get(authorId)
+    const content =
+      message.content.trim().length > 0
+        ? message.content
+        : previewOfChatAttachments(message.attachments) || message.content
     return {
       room: message.room,
       authorName: author?.fullName?.trim() || 'Et medlem',
       createdAt: message.createdAt,
-      content: message.content,
+      content,
       to,
     }
   },

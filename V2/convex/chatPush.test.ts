@@ -211,6 +211,14 @@ describe('chat-push hjælpere', () => {
     expect(preview.endsWith('…')).toBe(true)
   })
 
+  it('viser medie-tekst når beskeden ikke har tekst', () => {
+    expect(previewOfChatMessage('', [{ kind: 'image' }])).toBe('📷 Billede')
+    expect(
+      previewOfChatMessage('', [{ kind: 'image' }, { kind: 'image' }]),
+    ).toBe('📷 Billeder')
+    expect(previewOfChatMessage('', [{ kind: 'video' }])).toBe('🎬 Video')
+  })
+
   it('matcher V1-payload for almindelig besked, mention og admin-rum', () => {
     expect(
       buildChatPushPayload({

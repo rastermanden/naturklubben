@@ -79,6 +79,46 @@ describe('createPhoto', () => {
       coverThumbnailStorageId: thumbnailStorageId,
     })
   })
+
+  it('returnerer det eksisterende billede ved idempotent genforsøg', async () => {
+    const t = createTestConvex()
+    const member = await seedMember(t)
+    const storageId = await storeImage(t, 'visning')
+    const asMember = await withAuthUser(t, member.userId)
+    const first = await asMember.mutation(api.gallery.createPhoto, {
+      storageId,
+      clientUploadId: 'retry-1',
+      caption: 'Første',
+    })
+    const second = await asMember.mutation(api.gallery.createPhoto, {
+      storageId,
+      clientUploadId: 'retry-1',
+      caption: 'Anden',
+    })
+    expect(second).toBe(first)
+    const photo = await t.run((ctx) => ctx.db.get(first))
+    expect(photo?.caption).toBe('Anden')
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull()
+  })
+
+  it('afviser en miniature der allerede ejes af chatten uden at slette den', async () => {
+    const t = createTestConvex()
+    const member = await seedMember(t)
+    const asMember = await withAuthUser(t, member.userId)
+    const storageId = await storeImage(t, 'visning')
+    const chatThumb = await storeImage(t, 'chat-mini')
+    await asMember.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId: chatThumb,
+    })
+    await expect(
+      asMember.mutation(api.gallery.createPhoto, {
+        storageId,
+        thumbnailStorageId: chatThumb,
+      }),
+    ).rejects.toThrow('PHOTO_UPLOAD_NOT_FOUND')
+    expect(await t.run((ctx) => ctx.storage.getUrl(chatThumb))).not.toBeNull()
+  })
 })
 
 async function seedEvent(

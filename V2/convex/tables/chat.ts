@@ -30,6 +30,25 @@ import { v } from 'convex/values'
 /** De to rum: ét fælles for alle medlemmer og ét, kun administratorer ser. */
 export const chatRooms = v.union(v.literal('general'), v.literal('admin'))
 
+/** Billede eller video vedhæftet en chatbesked. */
+export const chatAttachmentKind = v.union(
+  v.literal('image'),
+  v.literal('video'),
+)
+
+/**
+ * Én vedhæftning på en besked. `storageId` peger på fillageret; URL'er
+ * udleveres kun gennem autentificerede queries, aldrig som felt på rækken.
+ */
+export const chatAttachment = v.object({
+  kind: chatAttachmentKind,
+  storageId: v.id('_storage'),
+  thumbnailStorageId: v.optional(v.id('_storage')),
+  mimeType: v.string(),
+  width: v.optional(v.number()),
+  height: v.optional(v.number()),
+})
+
 /**
  * Det faste reaktionssæt. En union og ikke en fri streng, fordi den gamle app
  * håndhævede sættet i et `check`-constraint; her er typen selv grænsen, og
@@ -81,6 +100,11 @@ export const chatTables = {
     deletedAt: v.optional(v.number()),
     deletedBy: v.optional(v.id('profiles')),
     /**
+     * Valgfrit, så eksisterende beskeder uden feltet stadig er gyldige.
+     * Tom tekst er tilladt, når der er mindst én vedhæftning.
+     */
+    attachments: v.optional(v.array(chatAttachment)),
+    /**
      * Klientens eget id, som erstatter primærnøglen som idempotensnøgle.
      * Offline-køen giver beskeden sit id, før den er sendt, så en gentagelse
      * -- fordi svaret gik tabt, eller appen blev lukket midt i afsendelsen --
@@ -91,6 +115,34 @@ export const chatTables = {
     .index('by_room_and_created_at', ['room', 'createdAt'])
     .index('by_client_id', ['clientId'])
     .index('by_reply_to', ['replyToId']),
+
+  /**
+   * Uploadede chatfiler, før og efter de hænger på en besked.
+   *
+   * Convex fillager gemmer ikke, hvem der uploadede. Denne tabel er
+   * ejerskabet: `registerUpload` skriver rækken, `sendMessage` kræver at
+   * kalderen ejer den, og cron sletter rækker uden `messageId`, der er
+   * ældre end et døgn.
+   */
+  chatUploads: defineTable({
+    storageId: v.id('_storage'),
+    thumbnailStorageId: v.optional(v.id('_storage')),
+    uploaderId: v.id('profiles'),
+    room: chatRooms,
+    kind: chatAttachmentKind,
+    mimeType: v.string(),
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
+    createdAt: v.number(),
+    messageId: v.optional(v.id('messages')),
+  })
+    .index('by_storage_id', ['storageId'])
+    .index('by_thumbnail_storage_id', ['thumbnailStorageId'])
+    .index('by_uploader', ['uploaderId'])
+    .index('by_uploader_and_message', ['uploaderId', 'messageId'])
+    .index('by_created_at', ['createdAt'])
+    .index('by_message', ['messageId'])
+    .index('by_message_and_created_at', ['messageId', 'createdAt']),
 
   /**
    * Én mail pr. besked til assistenten. Rækken tages, før mailen sendes,

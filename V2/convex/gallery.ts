@@ -13,6 +13,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { ConvexError, v } from 'convex/values'
 import { requireAdmin, requireProfile, requireWritableProfile } from './authz'
 import { parseByteRange } from './audio'
+import { deleteStorageIfUnclaimed, isStorageClaimed } from './storageOwnership'
 
 /**
  * Galleriet: billeder, uploads, optimeringsstatus, albums, kommentarer og
@@ -657,21 +658,7 @@ export const createPhoto = mutation({
     if (metadata === null) {
       throw new ConvexError('PHOTO_UPLOAD_NOT_FOUND')
     }
-    if (!(metadata.contentType ?? '').startsWith('image/')) {
-      await ctx.storage.delete(args.storageId)
-      throw new ConvexError('PHOTO_NOT_AN_IMAGE')
-    }
-    if (metadata.size > MAX_FILE_SIZE) {
-      await ctx.storage.delete(args.storageId)
-      throw new ConvexError('PHOTO_TOO_LARGE')
-    }
-
     const caption = trimmedOrUndefined(args.caption)
-    if (caption !== undefined && caption.length > MAX_CAPTION_LENGTH) {
-      await ctx.storage.delete(args.storageId)
-      throw new ConvexError('PHOTO_CAPTION_TOO_LONG')
-    }
-
     const clientUploadId = trimmedOrUndefined(args.clientUploadId)
     if (clientUploadId !== undefined) {
       const existing = await ctx.db
@@ -682,11 +669,41 @@ export const createPhoto = mutation({
         .unique()
       if (existing !== null) {
         if (existing.storageId !== args.storageId) {
-          await ctx.storage.delete(args.storageId)
+          await deleteStorageIfUnclaimed(ctx, args.storageId)
         }
         await ctx.db.patch(existing._id, { caption })
         return existing._id
       }
+    }
+
+    if (await isStorageClaimed(ctx, args.storageId)) {
+      const claimedPhoto = await ctx.db
+        .query('photos')
+        .withIndex('by_storage_id', (q) => q.eq('storageId', args.storageId))
+        .first()
+      if (
+        claimedPhoto !== null &&
+        claimedPhoto.uploaderId === profile._id &&
+        clientUploadId !== undefined &&
+        claimedPhoto.clientUploadId === clientUploadId
+      ) {
+        await ctx.db.patch(claimedPhoto._id, { caption })
+        return claimedPhoto._id
+      }
+      throw new ConvexError('PHOTO_UPLOAD_NOT_FOUND')
+    }
+    if (!(metadata.contentType ?? '').startsWith('image/')) {
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
+      throw new ConvexError('PHOTO_NOT_AN_IMAGE')
+    }
+    if (metadata.size > MAX_FILE_SIZE) {
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
+      throw new ConvexError('PHOTO_TOO_LARGE')
+    }
+
+    if (caption !== undefined && caption.length > MAX_CAPTION_LENGTH) {
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
+      throw new ConvexError('PHOTO_CAPTION_TOO_LONG')
     }
 
     // Albummet afgøres på serveren, så titlen kommer fra begivenheden og ikke
@@ -696,14 +713,23 @@ export const createPhoto = mutation({
     const now = Date.now()
     const thumbnailStorageId = args.thumbnailStorageId
     if (thumbnailStorageId !== undefined) {
+      if (
+        thumbnailStorageId !== args.storageId &&
+        (await isStorageClaimed(ctx, thumbnailStorageId))
+      ) {
+        await deleteStorageIfUnclaimed(ctx, args.storageId)
+        throw new ConvexError('PHOTO_UPLOAD_NOT_FOUND')
+      }
       const thumb = await ctx.db.system.get(thumbnailStorageId)
       if (
         thumb === null ||
         !(thumb.contentType ?? '').startsWith('image/') ||
         thumb.size > MAX_FILE_SIZE
       ) {
-        await ctx.storage.delete(args.storageId)
-        if (thumb !== null) await ctx.storage.delete(thumbnailStorageId)
+        await deleteStorageIfUnclaimed(ctx, args.storageId)
+        if (thumb !== null) {
+          await deleteStorageIfUnclaimed(ctx, thumbnailStorageId)
+        }
         throw new ConvexError(
           thumb === null
             ? 'PHOTO_UPLOAD_NOT_FOUND'
@@ -755,47 +781,7 @@ async function isStorageOwned(
   ctx: MutationCtx,
   storageId: Id<'_storage'>,
 ): Promise<boolean> {
-  const byPhoto = await ctx.db
-    .query('photos')
-    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-    .first()
-  if (byPhoto !== null) return true
-  const byOptimized = await ctx.db
-    .query('photos')
-    .withIndex('by_optimized_storage_id', (q) =>
-      q.eq('optimizedStorageId', storageId),
-    )
-    .first()
-  if (byOptimized !== null) return true
-  const byThumb = await ctx.db
-    .query('photos')
-    .withIndex('by_thumbnail_storage_id', (q) =>
-      q.eq('thumbnailStorageId', storageId),
-    )
-    .first()
-  if (byThumb !== null) return true
-  const byAudio = await ctx.db
-    .query('audioClips')
-    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-    .first()
-  if (byAudio !== null) return true
-  const byAvatar = await ctx.db
-    .query('profiles')
-    .withIndex('by_avatar_storage_id', (q) =>
-      q.eq('avatarStorageId', storageId),
-    )
-    .first()
-  if (byAvatar !== null) return true
-  const byBadgeImage = await ctx.db
-    .query('badges')
-    .withIndex('by_image_storage_id', (q) => q.eq('imageStorageId', storageId))
-    .first()
-  if (byBadgeImage !== null) return true
-  const byBadgePrint = await ctx.db
-    .query('badges')
-    .withIndex('by_print_storage_id', (q) => q.eq('printStorageId', storageId))
-    .first()
-  return byBadgePrint !== null
+  return await isStorageClaimed(ctx, storageId)
 }
 
 async function deleteUnownedStorage(
@@ -1173,11 +1159,10 @@ export const deletePhoto = mutation({
     if (photo.thumbnailStorageId !== undefined) {
       storageIds.add(photo.thumbnailStorageId)
     }
-    for (const storageId of storageIds) {
-      await ctx.storage.delete(storageId)
-    }
-
     await ctx.db.delete(photo._id)
+    for (const storageId of storageIds) {
+      await deleteStorageIfUnclaimed(ctx, storageId)
+    }
   },
 })
 

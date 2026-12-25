@@ -15,6 +15,7 @@ import {
   requireProfile,
   requireWritableProfile,
 } from './authz'
+import { deleteStorageIfUnclaimed, isStorageClaimed } from './storageOwnership'
 
 /**
  * Medlemmerne: egen profil, medlemslisten og adminrollerne.
@@ -438,6 +439,10 @@ export const saveAvatar = mutation({
     const profile = await requireWritableProfile(ctx)
     if (profile.avatarStorageId === args.storageId) return null
 
+    if (await isStorageClaimed(ctx, args.storageId)) {
+      throw new ConvexError('AVATAR_UPLOAD_NOT_FOUND')
+    }
+
     const metadata = await ctx.db.system.get(args.storageId)
     if (metadata === null) {
       throw new ConvexError('AVATAR_UPLOAD_NOT_FOUND')
@@ -445,11 +450,11 @@ export const saveAvatar = mutation({
     // En kastet fejl ruller også `storage.delete` tilbage. Derfor kommer
     // afvisningen tilbage som data, så den dårlige fil faktisk bliver slettet.
     if (!(metadata.contentType ?? '').startsWith('image/')) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { error: 'AVATAR_NOT_AN_IMAGE' as const }
     }
     if (metadata.size > MAX_AVATAR_BYTES) {
-      await ctx.storage.delete(args.storageId)
+      await deleteStorageIfUnclaimed(ctx, args.storageId)
       return { error: 'AVATAR_TOO_LARGE' as const }
     }
 

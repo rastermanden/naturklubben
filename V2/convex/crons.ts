@@ -79,4 +79,11 @@ crons.interval(
   internal.shopCheckout.cancelStalePendingOrders,
 )
 
+// Chatfiler, der blev uploadet men aldrig sendt, slettes efter et døgn.
+crons.interval(
+  'cleanup-orphan-chat-uploads',
+  { hours: 1 },
+  internal.chatMedia.cleanupOrphanUploads,
+)
+
 export default crons
