@@ -239,6 +239,37 @@ export async function createShipmondoShipment(
   return { shipmentId: rawId, trackingCode: tracking }
 }
 
+export async function findShipmondoShipmentByReference(input: {
+  apiUser: string
+  apiKey: string
+  reference: string
+  fetchImpl: typeof fetch
+}): Promise<{ shipmentId: string; trackingCode: string | null } | null> {
+  const qs = new URLSearchParams({ reference: input.reference })
+  const result = await shipmondoFetch(
+    input.apiUser,
+    input.apiKey,
+    `/shipments?${qs.toString()}`,
+    { method: 'GET' },
+    input.fetchImpl,
+  )
+  if (!result.ok || !Array.isArray(result.data)) {
+    throw new Error('SHIPMONDO_LOOKUP_FAILED')
+  }
+  const match = result.data.find((row) => {
+    if (!row || typeof row !== 'object') return false
+    return (row as { reference?: unknown }).reference === input.reference
+  }) as { id?: unknown; pkg_no?: unknown } | undefined
+  const rawId =
+    match?.id !== undefined && match.id !== null ? String(match.id) : ''
+  if (!/^\d{1,20}$/.test(rawId)) return null
+  const tracking =
+    typeof match?.pkg_no === 'string' && match.pkg_no.trim()
+      ? match.pkg_no.trim().slice(0, 80)
+      : null
+  return { shipmentId: rawId, trackingCode: tracking }
+}
+
 /**
  * Henter label-PDF. Shipmondo test_mode laver ingen PDF. Det er ikke en fejl.
  */

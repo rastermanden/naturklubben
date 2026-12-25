@@ -97,20 +97,26 @@ export async function sendShopMail(input: {
   html: string
   idempotencyKey?: string
   fetchImpl: typeof fetch
-}): Promise<boolean> {
+}): Promise<{ sent: boolean; retry: boolean }> {
   const apiKey = input.apiKey?.trim()
-  if (!apiKey || !input.to.trim()) return false
-  const result = await postResendEmail({
-    apiKey,
-    from: authFromAddress(input.from),
-    to: input.to,
-    subject: input.subject,
-    text: input.text,
-    html: input.html,
-    idempotencyKey: input.idempotencyKey,
-    fetchImpl: input.fetchImpl,
-  })
-  return result.accepted
+  if (!apiKey || !input.to.trim()) return { sent: false, retry: false }
+  try {
+    const result = await postResendEmail({
+      apiKey,
+      from: authFromAddress(input.from),
+      to: input.to,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+      idempotencyKey: input.idempotencyKey,
+      fetchImpl: input.fetchImpl,
+    })
+    if (result.accepted) return { sent: true, retry: false }
+    const retry = result.status === 429 || result.status >= 500
+    return { sent: false, retry }
+  } catch {
+    return { sent: false, retry: true }
+  }
 }
 
 export function shippingLabelFor(methodId: string): string {

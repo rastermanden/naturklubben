@@ -18,6 +18,9 @@ const ADMIN_ERRORS: Record<string, string> = {
   SHOP_SENDER_MISSING: 'Afsenderadressen mangler.',
   SHOP_RECEIVER_EMAIL_REQUIRED: 'Køberens e-mail mangler.',
   SHOP_CHECKOUT_DISABLED: 'Betaling er ikke sat op.',
+  SHOP_RECOVERY_REFUSED:
+    'Låsen blev ikke ryddet, fordi Stripe eller Shipmondo ikke kunne tjekkes.',
+  SHOP_RECOVERY_NOTHING: 'Der var ingen lås at rydde.',
   STRIPE_REFUND_FAILED: 'Refunderingen fejlede.',
   SHIPMONDO_SHIPMENT_FAILED: 'Forsendelsen kunne ikke oprettes.',
 }
@@ -26,6 +29,12 @@ function adminError(error: unknown): string {
   const code = errorCode(error)
   if (code && ADMIN_ERRORS[code]) return ADMIN_ERRORS[code]
   return 'Noget gik galt. Prøv igen.'
+}
+
+function claimIsOld(claim: string | null | undefined): boolean {
+  if (!claim) return false
+  const stamp = Number(claim.split(':')[1])
+  return Number.isFinite(stamp) && Date.now() - stamp > 10 * 60 * 1000
 }
 
 function kronerToOre(value: string): number | null | 'invalid' {
@@ -275,32 +284,44 @@ export function ShopAdminSection() {
                 >
                   Refundér
                 </button>
-                <button
-                  type="button"
-                  disabled={busyId === order.id}
-                  className="min-h-11 rounded-lg border border-line-strong px-4 py-2 disabled:opacity-50"
-                  onClick={() => {
-                    setBusyId(order.id)
-                    setOrderError(null)
-                    void recover({
-                      orderId: order.id as Id<'shopOrders'>,
-                    })
-                      .then((result) =>
-                        setOrderMessage(
-                          result.recovered
-                            ? 'Den gamle lås er ryddet.'
-                            : 'Der var ingen gammel lås at rydde.',
-                        ),
-                      )
-                      .catch((caught: unknown) => {
-                        setOrderMessage(null)
-                        setOrderError(adminError(caught))
+                {claimIsOld(order.shipmentId) ||
+                claimIsOld(order.refundClaim) ? (
+                  <button
+                    type="button"
+                    disabled={busyId === order.id}
+                    className="min-h-11 rounded-lg border border-line-strong px-4 py-2 disabled:opacity-50"
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          'Tjek Stripe eller Shipmondo, før låsen ryddes?',
+                        )
+                      ) {
+                        return
+                      }
+                      setBusyId(order.id)
+                      setOrderError(null)
+                      void recover({
+                        orderId: order.id as Id<'shopOrders'>,
                       })
-                      .finally(() => setBusyId(null))
-                  }}
-                >
-                  Ryd gammel lås
-                </button>
+                        .then((result) =>
+                          setOrderMessage(
+                            result.outcome === 'refunded'
+                              ? 'Stripe havde allerede refunderet ordren.'
+                              : result.outcome === 'shipped'
+                                ? 'Shipmondo havde allerede oprettet forsendelsen.'
+                                : 'Låsen er ryddet. Der var ingen forsendelse eller refundering.',
+                          ),
+                        )
+                        .catch((caught: unknown) => {
+                          setOrderMessage(null)
+                          setOrderError(adminError(caught))
+                        })
+                        .finally(() => setBusyId(null))
+                    }}
+                  >
+                    Ryd gammel lås
+                  </button>
+                ) : null}
               </div>
             )}
           </div>

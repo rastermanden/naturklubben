@@ -41,9 +41,7 @@ export async function shopBlocksDeletion(
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))
     .collect()
   return orders.some(
-    (order) =>
-      order.status === 'preordered' ||
-      (order.status === 'pending' && Boolean(order.stripeSessionId)),
+    (order) => order.status === 'preordered' || order.status === 'pending',
   )
 }
 
@@ -63,13 +61,12 @@ async function anonymizeShopOrder(ctx: MutationCtx, order: Doc<'shopOrders'>) {
   })
 }
 
-async function profileGoneOrReserved(
+async function profileIsGone(
   ctx: MutationCtx,
   profileId: Id<'profiles'> | undefined,
 ): Promise<boolean> {
   if (!profileId) return true
-  const profile = await ctx.db.get(profileId)
-  return profile === null || profile.deletionReservedAt !== undefined
+  return (await ctx.db.get(profileId)) === null
 }
 
 async function interestCount(
@@ -390,6 +387,7 @@ export const adminOrders = query({
       pickupPointId: order.pickupPointId ?? null,
       pickupPointAddress: order.pickupPointAddress ?? null,
       shipmentId: order.shipmondoShipmentId ?? null,
+      refundClaim: order.stripeRefundClaim ?? null,
     }))
   },
 })
@@ -557,10 +555,6 @@ export const markOrderPaid = internalMutation({
       internal.shopCheckout.sendPreorderConfirmation,
       { orderId: order._id },
     )
-    if (await profileGoneOrReserved(ctx, order.profileId)) {
-      const paid = await ctx.db.get(order._id)
-      if (paid) await anonymizeShopOrder(ctx, paid)
-    }
     return { duplicate: false, orderId: order._id }
   },
 })
@@ -584,7 +578,7 @@ export const cancelPendingOrder = internalMutation({
         : null
     if (!order || order.status !== 'pending') return { cancelled: false }
     await ctx.db.patch(order._id, { status: 'cancelled' })
-    if (await profileGoneOrReserved(ctx, order.profileId)) {
+    if (await profileIsGone(ctx, order.profileId)) {
       const cancelled = await ctx.db.get(order._id)
       if (cancelled) await anonymizeShopOrder(ctx, cancelled)
     }
@@ -667,7 +661,7 @@ export const markOrderRefunded = internalMutation({
       stripeRefundId: args.stripeRefundId,
       stripeRefundClaim: undefined,
     })
-    if (await profileGoneOrReserved(ctx, order.profileId)) {
+    if (await profileIsGone(ctx, order.profileId)) {
       const refunded = await ctx.db.get(order._id)
       if (refunded) await anonymizeShopOrder(ctx, refunded)
     }
@@ -689,11 +683,7 @@ export const claimRefund = internalMutation({
     if (order.shipmondoShipmentId) {
       throw new ConvexError('SHOP_SHIPMENT_STARTED')
     }
-    if (
-      order.stripeRefundClaim &&
-      order.stripeRefundClaim !== args.claim &&
-      !shopClaimIsStale(order.stripeRefundClaim, 'refund:')
-    ) {
+    if (order.stripeRefundClaim && order.stripeRefundClaim !== args.claim) {
       throw new ConvexError('SHOP_REFUND_PENDING')
     }
     if (!order.stripePaymentIntentId) {
@@ -730,13 +720,6 @@ export const orderByPaymentIntent = internalQuery({
   },
 })
 
-export const memberHasBlockingShopOrder = internalQuery({
-  args: { profileId: v.id('profiles') },
-  handler: async (ctx, args) => {
-    return await shopBlocksDeletion(ctx, args.profileId)
-  },
-})
-
 export const orderForAdmin = internalQuery({
   args: { orderId: v.id('shopOrders') },
   handler: async (ctx, args) => {
@@ -757,50 +740,20 @@ export const claimShipment = internalMutation({
   handler: async (ctx, args) => {
     const order = await ctx.db.get(args.orderId)
     if (!order) throw new ConvexError('SHOP_ORDER_MISSING')
-    if (
-      order.stripeRefundClaim &&
-      !shopClaimIsStale(order.stripeRefundClaim, 'refund:')
-    ) {
+    if (order.stripeRefundClaim) {
       throw new ConvexError('SHOP_REFUND_PENDING')
     }
     if (order.status !== 'preordered' && order.status !== 'shipped') {
       throw new ConvexError('SHOP_ORDER_NOT_PREORDERED')
     }
-    if (
-      order.shipmondoShipmentId?.startsWith('pending:') &&
-      !shopClaimIsStale(order.shipmondoShipmentId, 'pending:')
-    ) {
+    if (order.shipmondoShipmentId?.startsWith('pending:')) {
       throw new ConvexError('SHOP_SHIPMENT_PENDING')
     }
-    if (
-      order.shipmondoShipmentId &&
-      !order.shipmondoShipmentId.startsWith('pending:')
-    ) {
+    if (order.shipmondoShipmentId) {
       return { existing: true, shipmentId: order.shipmondoShipmentId }
     }
     await ctx.db.patch(order._id, { shipmondoShipmentId: args.claim })
     return { existing: false, shipmentId: null }
-  },
-})
-
-export const releaseStaleClaims = internalMutation({
-  args: { orderId: v.id('shopOrders') },
-  handler: async (ctx, args) => {
-    const order = await ctx.db.get(args.orderId)
-    if (!order) return false
-    const patch: {
-      shipmondoShipmentId?: undefined
-      stripeRefundClaim?: undefined
-    } = {}
-    if (shopClaimIsStale(order.shipmondoShipmentId, 'pending:')) {
-      patch.shipmondoShipmentId = undefined
-    }
-    if (shopClaimIsStale(order.stripeRefundClaim, 'refund:')) {
-      patch.stripeRefundClaim = undefined
-    }
-    if (Object.keys(patch).length === 0) return false
-    await ctx.db.patch(order._id, patch)
-    return true
   },
 })
 
@@ -837,7 +790,7 @@ export const persistShipment = internalMutation({
       shipmondoTrackingCode: args.trackingCode,
       shippedEmailSentAt: args.emailSent ? Date.now() : undefined,
     })
-    if (await profileGoneOrReserved(ctx, order.profileId)) {
+    if (await profileIsGone(ctx, order.profileId)) {
       const shipped = await ctx.db.get(order._id)
       if (shipped) await anonymizeShopOrder(ctx, shipped)
     }

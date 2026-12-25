@@ -503,14 +503,15 @@ async function paidOrder(
     city: 'Aarhus',
     expectedDelivery: '2027',
   })
+  const sessionId = `cs_test_paid_${orderId}`
   await t.mutation(internal.shop.attachStripeSession, {
     orderId,
-    stripeSessionId: 'cs_test_paid',
+    stripeSessionId: sessionId,
   })
   await t.mutation(internal.shop.markOrderPaid, {
     orderId,
-    stripeSessionId: 'cs_test_paid',
-    stripePaymentIntentId: 'pi_test_paid',
+    stripeSessionId: sessionId,
+    stripePaymentIntentId: `pi_test_paid_${orderId}`,
     amountOre: 53800,
     currency: 'dkk',
   })
@@ -898,7 +899,7 @@ describe('webhook rejection and refunds', () => {
           object: {
             id: 'ch_test_partial',
             refunded: false,
-            payment_intent: 'pi_test_paid',
+            payment_intent: `pi_test_paid_${orderId}`,
             refunds: { data: [{ id: 're_partial' }] },
           },
         },
@@ -918,7 +919,7 @@ describe('webhook rejection and refunds', () => {
           object: {
             id: 'ch_test_full',
             refunded: true,
-            payment_intent: 'pi_test_paid',
+            payment_intent: `pi_test_paid_${orderId}`,
             refunds: { data: [{ id: 're_full' }] },
           },
         },
@@ -928,5 +929,199 @@ describe('webhook rejection and refunds', () => {
     const order = await t.run(async (ctx) => await ctx.db.get(orderId))
     expect(order?.status).toBe('refunded')
     expect(order?.stripeRefundId).toBe('re_full')
+  })
+})
+
+describe('tredje review', () => {
+  it('anonymiserer ikke en betalt ordre mens sletningen kun er reserveret', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId: member.profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+    })
+    await expect(
+      (await withAuthUser(t, member.userId)).mutation(
+        api.account.requestDeletion,
+        { confirmation: ACCOUNT_DELETION_CONFIRMATION },
+      ),
+    ).rejects.toBeInstanceOf(ConvexError)
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(member.profileId, { deletionReservedAt: Date.now() })
+    })
+    await t.mutation(internal.shop.attachStripeSession, {
+      orderId,
+      stripeSessionId: 'cs_race',
+    })
+    await t.mutation(internal.shop.markOrderPaid, {
+      orderId,
+      stripeSessionId: 'cs_race',
+      stripePaymentIntentId: 'pi_race',
+      amountOre: 53800,
+      currency: 'dkk',
+    })
+    const paid = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(paid?.address1).toBe('Skovvej 1')
+    expect(paid?.fullName).toBe('Test Medlem')
+
+    const result = await t.mutation(internal.account.completeDeletion, {
+      profileId: member.profileId,
+    })
+    expect(result).toMatchObject({ deleted: false, reason: 'shop_open' })
+    const profile = await t.run(
+      async (ctx) => await ctx.db.get(member.profileId),
+    )
+    expect(profile?.deletionReservedAt).toBeUndefined()
+    const kept = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(kept?.address1).toBe('Skovvej 1')
+  })
+
+  it('overtager ikke en gammel forsendelseslås automatisk', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    await t.mutation(internal.shop.claimShipment, {
+      orderId,
+      claim: `pending:${Date.now() - 11 * 60 * 1000}:old`,
+    })
+    await expect(
+      t.mutation(internal.shop.claimShipment, {
+        orderId,
+        claim: `pending:${Date.now()}:new`,
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+  })
+
+  it('rydder en lås kun når opslaget lykkes', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    env.SHIPMONDO_API_USER = 'user'
+    env.SHIPMONDO_API_KEY = 'key'
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const admin = await seedMember(t, 'admin@example.com', true)
+    const asAdmin = await withAuthUser(t, admin.userId)
+
+    const refundOrder = await paidOrder(t, member.profileId)
+    await t.mutation(internal.shop.claimRefund, {
+      orderId: refundOrder,
+      claim: `refund:${Date.now() - 11 * 60 * 1000}:old`,
+    })
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('network')
+    })
+    await expect(
+      asAdmin.action(api.shopCheckout.adminRecoverStaleClaim, {
+        orderId: refundOrder,
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(refundOrder)))
+        ?.stripeRefundClaim,
+    ).toBeTruthy()
+
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ id: 're_found', status: 'succeeded', amount: 53800 }],
+          }),
+          { status: 200 },
+        ),
+    )
+    const refunded = await asAdmin.action(
+      api.shopCheckout.adminRecoverStaleClaim,
+      { orderId: refundOrder },
+    )
+    expect(refunded.outcome).toBe('refunded')
+
+    const shipOrder = await paidOrder(t, member.profileId)
+    await t.run(async (ctx) => {
+      await ctx.db.patch(shipOrder, {
+        stripeSessionId: 'cs_ship',
+        stripePaymentIntentId: 'pi_ship',
+      })
+    })
+    await t.mutation(internal.shop.claimShipment, {
+      orderId: shipOrder,
+      claim: `pending:${Date.now() - 11 * 60 * 1000}:ship`,
+    })
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(
+          JSON.stringify([{ id: 77, pkg_no: 'DAO77', reference: shipOrder }]),
+          { status: 200 },
+        ),
+    )
+    const shipped = await asAdmin.action(
+      api.shopCheckout.adminRecoverStaleClaim,
+      { orderId: shipOrder },
+    )
+    expect(shipped.outcome).toBe('shipped')
+
+    const releaseOrder = await paidOrder(t, member.profileId)
+    await t.mutation(internal.shop.claimShipment, {
+      orderId: releaseOrder,
+      claim: `pending:${Date.now() - 11 * 60 * 1000}:rel`,
+    })
+    vi.stubGlobal(
+      'fetch',
+      async () => new Response(JSON.stringify([]), { status: 200 }),
+    )
+    const released = await asAdmin.action(
+      api.shopCheckout.adminRecoverStaleClaim,
+      { orderId: releaseOrder },
+    )
+    expect(released.outcome).toBe('released')
+  })
+
+  it('sender ikke bekræftelsen to gange og gentager kun midlertidige mailfejl', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    const firstClaim = `mail:${Date.now()}:a`
+    const first = await t.mutation(internal.shop.claimConfirmationEmail, {
+      orderId,
+      claim: firstClaim,
+    })
+    expect(first.send).toBe(true)
+    const second = await t.mutation(internal.shop.claimConfirmationEmail, {
+      orderId,
+      claim: `mail:${Date.now()}:b`,
+    })
+    expect(second.send).toBe(false)
+
+    const env = testEnv()
+    env.RESEND_API_KEY = 're_test'
+    let calls = 0
+    vi.stubGlobal('fetch', async () => {
+      calls += 1
+      return new Response(JSON.stringify({ message: 'bad' }), { status: 422 })
+    })
+    await t.mutation(internal.shop.releaseConfirmationEmailClaim, {
+      orderId,
+      claim: firstClaim,
+    })
+    const result = await t.action(
+      internal.shopCheckout.sendPreorderConfirmation,
+      {
+        orderId,
+      },
+    )
+    expect(result.sent).toBe(false)
+    expect(calls).toBe(1)
   })
 })

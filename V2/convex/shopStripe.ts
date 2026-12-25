@@ -225,14 +225,15 @@ export async function refundStripePayment(input: {
   return { refundId: data.id }
 }
 
-export async function findStripeRefundId(input: {
+export async function findStripeFullRefund(input: {
   secretKey: string
   paymentIntentId: string
+  amountOre: number
   fetchImpl: typeof fetch
 }): Promise<string | null> {
   const qs = new URLSearchParams({
     payment_intent: input.paymentIntentId,
-    limit: '1',
+    limit: '10',
   })
   const response = await input.fetchImpl(
     `${STRIPE_API_BASE}/refunds?${qs.toString()}`,
@@ -243,8 +244,17 @@ export async function findStripeRefundId(input: {
     },
   )
   const data = (await response.json().catch(() => null)) as {
-    data?: Array<{ id?: unknown }>
+    data?: Array<{ id?: unknown; status?: unknown; amount?: unknown }>
   } | null
-  const id = data?.data?.[0]?.id
-  return response.ok && typeof id === 'string' ? id : null
+  if (!response.ok || !Array.isArray(data?.data)) {
+    throw new Error('STRIPE_REFUND_LOOKUP_FAILED')
+  }
+  const match = data.data.find(
+    (row) =>
+      typeof row.id === 'string' &&
+      row.id.startsWith('re_') &&
+      row.status === 'succeeded' &&
+      row.amount === input.amountOre,
+  )
+  return typeof match?.id === 'string' ? match.id : null
 }
