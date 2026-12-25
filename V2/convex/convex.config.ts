@@ -43,6 +43,24 @@ const app = defineApp({
      * naturklubben-test@agentmail.to. Uden denne variabel sendes mailen dertil.
      */
     ASSISTANT_MENTION_EMAIL: v.optional(v.string()),
+    /**
+     * Betalt checkout. Standard er slået fra. Sæt præcis `true` for at åbne.
+     */
+    PAID_CHECKOUT_ENABLED: v.optional(v.string()),
+    /**
+     * Stripe-kontoen vælges kun med disse nøgler. Koden antager ikke et
+     * bestemt firmanavn. Preview bruger testnøgler. Produktion kræver
+     * live-nøgler.
+     */
+    STRIPE_SECRET_KEY: v.optional(v.string()),
+    STRIPE_WEBHOOK_SECRET: v.optional(v.string()),
+    SHIPMONDO_API_USER: v.optional(v.string()),
+    SHIPMONDO_API_KEY: v.optional(v.string()),
+    SHOP_SENDER_NAME: v.optional(v.string()),
+    SHOP_SENDER_ADDRESS1: v.optional(v.string()),
+    SHOP_SENDER_POSTAL_CODE: v.optional(v.string()),
+    SHOP_SENDER_CITY: v.optional(v.string()),
+    SHOP_SENDER_EMAIL: v.optional(v.string()),
   },
 })
 

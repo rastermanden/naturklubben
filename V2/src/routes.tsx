@@ -6,6 +6,7 @@ import { chatRoutes } from './features/chat/routes'
 import { galleryRoutes } from './features/gallery/routes'
 import { gameRoutes } from './features/games/routes'
 import { notificationRoutes } from './features/notifications/routes'
+import { shopRoutes } from './features/shop/routes'
 
 export type AppRoute = {
   path: string
@@ -29,4 +30,5 @@ export const appRoutes: AppRoute[] = [
   ...audioRoutes,
   ...notificationRoutes,
   ...gameRoutes,
+  ...shopRoutes,
 ]

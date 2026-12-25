@@ -26,6 +26,8 @@ export const spaIndexPaths = [
   'nyheder',
   'opret',
   'profil',
+  'shop',
+  'shop/ordre',
   'proevemedlemskab',
   'spil',
   'spil/2048',

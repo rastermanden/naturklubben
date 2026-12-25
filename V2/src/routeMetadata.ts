@@ -84,6 +84,16 @@ export const routeMetadata = [
     announcement: 'Chat indlæst',
   },
   {
+    path: '/shop',
+    documentTitle: 'Shop | Naturklubben',
+    announcement: 'Shop indlæst',
+  },
+  {
+    path: '/shop/ordre',
+    documentTitle: 'Ordre | Naturklubben',
+    announcement: 'Ordre indlæst',
+  },
+  {
     path: '/naturlog',
     documentTitle: 'Naturlog | Naturklubben',
     announcement: 'Naturlog indlæst',

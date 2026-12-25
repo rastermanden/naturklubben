@@ -4,6 +4,7 @@ import { servePhoto, serveVideo } from './gallery'
 import { serveAudio } from './audio'
 import { probationHttpRoutes } from './probation'
 import { previewMemberHttpRoutes } from './previewMemberAuth'
+import { stripeWebhook } from './shopWebhook'
 
 /**
  * HTTP-ruter uden for Convex's eget funktions-API.
@@ -27,5 +28,11 @@ for (const route of probationHttpRoutes) {
 for (const route of previewMemberHttpRoutes) {
   http.route({ path: route.path, method: route.method, handler: route.handler })
 }
+
+http.route({
+  path: '/stripe/webhook',
+  method: 'POST',
+  handler: stripeWebhook,
+})
 
 export default http

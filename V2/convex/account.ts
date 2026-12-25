@@ -5,6 +5,7 @@ import { ConvexError, v } from 'convex/values'
 import { currentUserId, requireProfile } from './authz'
 import { removePhotoFromAlbum, photoFileUrl, videoFileUrl } from './gallery'
 import { audioFileUrl } from './audio'
+import { clearMemberShop, exportMemberShop, shopBlocksDeletion } from './shop'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -203,6 +204,7 @@ export const exportData = query({
       gameScores,
       memberBadges,
       mealWishes: await exportMealWishes(ctx, profile._id),
+      ...(await exportMemberShop(ctx, profile._id)),
     }
   },
 })
@@ -269,6 +271,10 @@ export const requestDeletion = mutation({
       throw new ConvexError('LAST_ADMIN')
     }
 
+    if (await shopBlocksDeletion(ctx, profile._id)) {
+      throw new ConvexError('SHOP_OPEN_PREORDER')
+    }
+
     await ctx.db.patch(profile._id, { deletionReservedAt: now })
     await ctx.scheduler.runAfter(0, internal.account.completeDeletion, {
       profileId: profile._id,
@@ -333,6 +339,11 @@ async function deleteAccount(ctx: MutationCtx, profileId: Id<'profiles'>) {
   const now = Date.now()
   // Tjekket køres igen ved hver kørsel: en reservation kan være blevet
   // gennemført, mens en anden admin nåede at slette sig selv.
+  if (await shopBlocksDeletion(ctx, profileId)) {
+    await ctx.db.patch(profileId, { deletionReservedAt: undefined })
+    return { deleted: false, reason: 'shop_open' as const }
+  }
+
   if (profile.isAdmin && !(await anotherAdminExists(ctx, profileId, now))) {
     await ctx.db.patch(profileId, { deletionReservedAt: undefined })
     return { deleted: false, reason: 'last_admin' as const }
@@ -434,6 +445,7 @@ async function deleteAccount(ctx: MutationCtx, profileId: Id<'profiles'>) {
   }
   await deleteMemberGallery(ctx, profileId)
   await deleteMemberAudio(ctx, profileId)
+  await clearMemberShop(ctx, profileId)
 
   // 6. Kalenderen: tilmeldinger, opgaver og begivenhedernes ophav.
   await clearMemberCalendar(ctx, profileId)

@@ -14,6 +14,7 @@ import {
 import { BadgeAdminSection } from '../features/badges/BadgeAdminSection'
 import { BadgeCatalogSection } from '../features/badges/BadgeCatalogSection'
 import { useCurrentProfile } from '../features/auth/useCurrentProfile'
+import { ShopAdminSection } from '../features/admin/ShopAdminSection'
 import { AdminSection } from '../features/members/AdminSection'
 import { AdminRolesSection } from '../features/members/AdminRolesSection'
 import { NotificationToggle } from '../features/notifications/NotificationToggle'
@@ -121,8 +122,8 @@ export default function AdminPage() {
         <h1 className="text-2xl font-semibold text-ink-body">Admin</h1>
         <p className="text-ink-subtle">
           Her administrerer du medlemmer, adminroller, badges, ansøgninger,
-          klubbens aktiviteter, datoafstemninger og hvem der må oprette en
-          bruger i Naturklubben.
+          klubbens aktiviteter, shoppen, datoafstemninger og hvem der må oprette
+          en bruger i Naturklubben.
         </p>
       </div>
 
@@ -143,6 +144,9 @@ export default function AdminPage() {
       </AdminTabPanel>
       <AdminTabPanel tab="datoer" activeTab={activeTab}>
         <DatePollsSection adminId={profile._id} />
+      </AdminTabPanel>
+      <AdminTabPanel tab="shop" activeTab={activeTab}>
+        <ShopAdminSection />
       </AdminTabPanel>
       <AdminTabPanel tab="adgang" activeTab={activeTab}>
         <AllowedEmailsSection />

@@ -92,6 +92,7 @@ export async function postResendEmail(input: {
   subject: string
   text: string
   html: string
+  idempotencyKey?: string
   fetchImpl: typeof fetch
 }): Promise<ResendResult> {
   const response = await input.fetchImpl('https://api.resend.com/emails', {
@@ -99,6 +100,9 @@ export async function postResendEmail(input: {
     headers: {
       Authorization: `Bearer ${input.apiKey}`,
       'Content-Type': 'application/json',
+      ...(input.idempotencyKey
+        ? { 'Idempotency-Key': input.idempotencyKey }
+        : {}),
     },
     body: JSON.stringify({
       from: input.from,
