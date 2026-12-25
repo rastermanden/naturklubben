@@ -3,15 +3,14 @@ import { internal } from './_generated/api'
 import { env } from './_generated/server'
 import {
   MAX_STRIPE_WEBHOOK_BYTES,
-  stripeCheckoutEnabled,
   stripeSecretKeyKind,
+  stripeWebhookEnabled,
   verifyStripeSignature,
 } from './shopStripe'
 
 export const stripeWebhook = httpAction(async (ctx, req) => {
   if (
-    !stripeCheckoutEnabled({
-      paidCheckoutEnabled: env.PAID_CHECKOUT_ENABLED,
+    !stripeWebhookEnabled({
       secretKey: env.STRIPE_SECRET_KEY,
       webhookSecret: env.STRIPE_WEBHOOK_SECRET,
       cloudUrl: env.CONVEX_CLOUD_URL,
@@ -52,16 +51,49 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
   if (keyKind === 'live' && event.livemode !== true) {
     return new Response('Test events rejected', { status: 400 })
   }
+
+  const object = event.data?.object
+  if (event.type === 'checkout.session.expired') {
+    const sessionId = typeof object?.id === 'string' ? object.id : ''
+    if (!sessionId) return new Response('Missing session', { status: 400 })
+    await ctx.runMutation(internal.shop.cancelPendingOrder, {
+      stripeSessionId: sessionId,
+    })
+    return Response.json({ ok: true })
+  }
+
+  if (event.type === 'charge.refunded') {
+    const paymentIntent =
+      typeof object?.payment_intent === 'string' ? object.payment_intent : ''
+    if (!paymentIntent) {
+      return Response.json({ ok: true, ignored: true })
+    }
+    const order = await ctx.runQuery(internal.shop.orderByPaymentIntent, {
+      paymentIntentId: paymentIntent,
+    })
+    if (!order) return Response.json({ ok: true, ignored: true })
+    const refundId =
+      typeof object?.id === 'string' ? object.id : `refund-${paymentIntent}`
+    await ctx.runMutation(internal.shop.markOrderRefunded, {
+      orderId: order._id,
+      stripeRefundId: refundId,
+    })
+    return Response.json({ ok: true })
+  }
+
   if (event.type !== 'checkout.session.completed') {
     return Response.json({ ok: true, ignored: true })
   }
 
-  const session = event.data?.object
+  const session = object
   if (!session || typeof session.id !== 'string') {
     return new Response('Missing session', { status: 400 })
   }
   if (session.payment_status !== 'paid') {
     return Response.json({ ok: true, ignored: true })
+  }
+  if (session.currency !== 'dkk') {
+    return new Response('Wrong currency', { status: 400 })
   }
   const metadata =
     session.metadata && typeof session.metadata === 'object'
@@ -93,13 +125,12 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
         ? session.payment_intent
         : undefined,
     amountOre,
+    currency: 'dkk',
   })
 
-  if (!result.duplicate) {
-    await ctx.runAction(internal.shopCheckout.sendPreorderConfirmation, {
-      orderId: result.orderId,
-    })
-  }
+  await ctx.runAction(internal.shopCheckout.sendPreorderConfirmation, {
+    orderId: result.orderId,
+  })
 
   return Response.json({ ok: true, duplicate: result.duplicate })
 })

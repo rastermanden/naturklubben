@@ -182,8 +182,9 @@ export async function createShipmondoShipment(
   if (input.receiver.address2?.trim()) {
     receiver.address2 = input.receiver.address2.trim().slice(0, 80)
   }
-  if (input.receiver.mobile?.trim()) {
-    receiver.mobile = input.receiver.mobile.replace(/[^\d+]/g, '').slice(0, 16)
+  const mobile = input.receiver.mobile?.replace(/[^\d+]/g, '') ?? ''
+  if (/\d/.test(mobile)) {
+    receiver.mobile = mobile.slice(0, 16)
   }
 
   const shipment: Record<string, unknown> = {

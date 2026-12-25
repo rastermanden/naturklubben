@@ -3,13 +3,36 @@ import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
 import { AdminSection } from '../members/AdminSection'
+import { errorCode } from '../auth/authErrors'
 import { formatOre, orderStatusLabel } from '../shop/shopCopy'
 
-function kronerToOre(value: string): number | null {
+const ADMIN_ERRORS: Record<string, string> = {
+  SHOP_PRICE_INVALID: 'Skriv en gyldig pris.',
+  SHOP_DELIVERY_INVALID: 'Skriv en forventet levering.',
+  SHOP_ORDER_NOT_PREORDERED: 'Ordren kan ikke ændres nu.',
+  SHOP_SHIPMENT_STARTED: 'Forsendelsen er allerede startet.',
+  SHOP_SHIPMENT_PENDING: 'Forsendelsen er allerede i gang.',
+  SHOP_REFUND_PENDING: 'Refunderingen er allerede i gang.',
+  SHOP_PAYMENT_MISSING: 'Betalingen mangler på ordren.',
+  SHIPMONDO_NOT_CONFIGURED: 'Shipmondo er ikke sat op.',
+  SHOP_SENDER_MISSING: 'Afsenderadressen mangler.',
+  SHOP_RECEIVER_EMAIL_REQUIRED: 'Køberens e-mail mangler.',
+  SHOP_CHECKOUT_DISABLED: 'Betaling er ikke sat op.',
+  STRIPE_REFUND_FAILED: 'Refunderingen fejlede.',
+  SHIPMONDO_SHIPMENT_FAILED: 'Forsendelsen kunne ikke oprettes.',
+}
+
+function adminError(error: unknown): string {
+  const code = errorCode(error)
+  if (code && ADMIN_ERRORS[code]) return ADMIN_ERRORS[code]
+  return 'Noget gik galt. Prøv igen.'
+}
+
+function kronerToOre(value: string): number | null | 'invalid' {
   const trimmed = value.trim().replace(',', '.')
   if (!trimmed) return null
   const kroner = Number(trimmed)
-  if (!Number.isFinite(kroner)) return null
+  if (!Number.isFinite(kroner) || kroner < 0) return 'invalid'
   return Math.round(kroner * 100)
 }
 
@@ -22,6 +45,8 @@ export function ShopAdminSection() {
   const createShipment = useAction(api.shopCheckout.adminCreateShipment)
   const refund = useAction(api.shopCheckout.adminRefund)
   const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   return (
     <>
@@ -38,17 +63,33 @@ export function ShopAdminSection() {
               const form = new FormData(event.currentTarget)
               const price = kronerToOre(String(form.get('price') ?? ''))
               const delivery = String(form.get('delivery') ?? '')
-              void setProductPrice({
-                productSlug: product.slug,
-                priceOre: price,
-              })
-              if (delivery.trim()) {
-                void setDelivery({
-                  productSlug: product.slug,
-                  expectedDelivery: delivery,
-                })
+              if (price === 'invalid') {
+                setError('Skriv en gyldig pris.')
+                setMessage(null)
+                return
               }
-              setMessage('Pris og levering er gemt.')
+              setBusyId(product.slug)
+              setError(null)
+              void (async () => {
+                try {
+                  await setProductPrice({
+                    productSlug: product.slug,
+                    priceOre: price,
+                  })
+                  if (delivery.trim()) {
+                    await setDelivery({
+                      productSlug: product.slug,
+                      expectedDelivery: delivery,
+                    })
+                  }
+                  setMessage('Pris og levering er gemt.')
+                } catch (caught) {
+                  setMessage(null)
+                  setError(adminError(caught))
+                } finally {
+                  setBusyId(null)
+                }
+              })()
             }}
           >
             <p className="font-medium text-ink-body">{product.name}</p>
@@ -74,7 +115,8 @@ export function ShopAdminSection() {
             </label>
             <button
               type="submit"
-              className="min-h-11 rounded-lg bg-accent px-4 py-2 text-white"
+              disabled={busyId === product.slug}
+              className="min-h-11 rounded-lg bg-accent px-4 py-2 text-white disabled:opacity-50"
             >
               Gem
             </button>
@@ -87,11 +129,28 @@ export function ShopAdminSection() {
             onSubmit={(event) => {
               event.preventDefault()
               const form = new FormData(event.currentTarget)
-              void setShippingPrice({
-                method: method.id,
-                priceOre: kronerToOre(String(form.get('price') ?? '')),
-              })
-              setMessage('Fragtpris er gemt.')
+              const price = kronerToOre(String(form.get('price') ?? ''))
+              if (price === 'invalid') {
+                setError('Skriv en gyldig fragtpris.')
+                setMessage(null)
+                return
+              }
+              setBusyId(method.id)
+              setError(null)
+              void (async () => {
+                try {
+                  await setShippingPrice({
+                    method: method.id,
+                    priceOre: price,
+                  })
+                  setMessage('Fragtpris er gemt.')
+                } catch (caught) {
+                  setMessage(null)
+                  setError(adminError(caught))
+                } finally {
+                  setBusyId(null)
+                }
+              })()
             }}
           >
             <label className="text-sm text-ink-muted">
@@ -106,18 +165,24 @@ export function ShopAdminSection() {
             </label>
             <button
               type="submit"
-              className="min-h-11 rounded-lg border border-line-strong px-3"
+              disabled={busyId === method.id}
+              className="min-h-11 rounded-lg border border-line-strong px-3 disabled:opacity-50"
             >
               Gem fragt
             </button>
           </form>
         ))}
         {message && <p className="text-sm text-ink-muted">{message}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
       </AdminSection>
 
       <AdminSection
         title="Forsendelse"
-        description="MeshCore-noden har et lithiumbatteri i udstyret, UN3481. DAO, GLS og PostNord skal bekræfte, at de tager den, før første rigtige forsendelse. Shipmondo testtilstand laver ingen label-PDF."
+        description="MeshCore-noden har et lithiumbatteri i udstyret, UN3481. DAO, GLS og PostNord skal bekræfte, at de tager den, før første rigtige forsendelse. På preview og udvikling oprettes forsendelser i Shipmondo testtilstand, og køberen får ingen mail."
       >
         <p className="text-sm text-ink-muted">
           DAO pakkeshop bruger koden DAO_STS og kræver køberens e-mail, så
@@ -151,23 +216,51 @@ export function ShopAdminSection() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="min-h-11 rounded-lg bg-accent px-4 py-2 text-white"
-                  onClick={() =>
+                  disabled={busyId === order.id}
+                  className="min-h-11 rounded-lg bg-accent px-4 py-2 text-white disabled:opacity-50"
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        'Opret forsendelsen og markér ordren som sendt?',
+                      )
+                    ) {
+                      return
+                    }
+                    setBusyId(order.id)
+                    setError(null)
                     void createShipment({
                       orderId: order.id as Id<'shopOrders'>,
-                    }).then(() => setMessage('Forsendelsen er oprettet.'))
-                  }
+                    })
+                      .then(() => setMessage('Forsendelsen er oprettet.'))
+                      .catch((caught: unknown) => {
+                        setMessage(null)
+                        setError(adminError(caught))
+                      })
+                      .finally(() => setBusyId(null))
+                  }}
                 >
                   Markér som sendt
                 </button>
                 <button
                   type="button"
-                  className="min-h-11 rounded-lg border border-danger-line px-4 py-2 text-danger-strong"
-                  onClick={() =>
+                  disabled={busyId === order.id}
+                  className="min-h-11 rounded-lg border border-danger-line px-4 py-2 text-danger-strong disabled:opacity-50"
+                  onClick={() => {
+                    if (!window.confirm('Refundér hele beløbet via Stripe?')) {
+                      return
+                    }
+                    setBusyId(order.id)
+                    setError(null)
                     void refund({
                       orderId: order.id as Id<'shopOrders'>,
-                    }).then(() => setMessage('Beløbet er refunderet.'))
-                  }
+                    })
+                      .then(() => setMessage('Beløbet er refunderet.'))
+                      .catch((caught: unknown) => {
+                        setMessage(null)
+                        setError(adminError(caught))
+                      })
+                      .finally(() => setBusyId(null))
+                  }}
                 >
                   Refundér
                 </button>

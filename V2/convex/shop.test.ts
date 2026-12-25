@@ -1,9 +1,10 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import { describe, expect, it } from 'vitest'
-import { createTestConvex, withAuthUser } from '../test/convexTestAuth'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createTestConvex, testEnv, withAuthUser } from '../test/convexTestAuth'
 import { api, internal } from './_generated/api'
 import { ConvexError } from 'convex/values'
+import { ACCOUNT_DELETION_CONFIRMATION } from './account'
 import {
   createStripeCheckoutSession,
   refundStripePayment,
@@ -130,12 +131,14 @@ describe('shop interesse og pris', () => {
       stripeSessionId: 'cs_test_123',
       stripePaymentIntentId: 'pi_test_123',
       amountOre: 53800,
+      currency: 'dkk',
     })
     expect(paid.duplicate).toBe(false)
     const again = await t.mutation(internal.shop.markOrderPaid, {
       orderId,
       stripeSessionId: 'cs_test_123',
       amountOre: 53800,
+      currency: 'dkk',
     })
     expect(again.duplicate).toBe(true)
 
@@ -176,6 +179,7 @@ describe('shop interesse og pris', () => {
         orderId,
         stripeSessionId: 'cs_test_cancelled',
         amountOre: 53800,
+        currency: 'dkk',
       }),
     ).rejects.toBeInstanceOf(ConvexError)
   })
@@ -276,11 +280,15 @@ describe('stripe og shipmondo med mock', () => {
     expect(session.id).toBe('cs_test_abc')
     expect(calls[0]?.body).toContain('payment_method_types%5B1%5D=mobilepay')
     expect(calls[0]?.body).toContain('mode=payment')
+    expect(calls[0]?.body).not.toContain('shipping_address_collection')
+    expect(calls[0]?.body).not.toContain('phone_number_collection')
   })
 
   it('refunderer via Stripe med payment_intent', async () => {
     const fetchImpl: typeof fetch = async (_url, init) => {
       expect(String(init?.body)).toContain('payment_intent=pi_test_123')
+      const headers = new Headers(init?.headers)
+      expect(headers.get('Idempotency-Key')).toBe('shop-refund-order1')
       return new Response(JSON.stringify({ id: 're_test_123' }), {
         status: 200,
       })
@@ -288,6 +296,7 @@ describe('stripe og shipmondo med mock', () => {
     const refund = await refundStripePayment({
       secretKey: fakeStripeKey('test'),
       paymentIntentId: 'pi_test_123',
+      idempotencyKey: 'shop-refund-order1',
       fetchImpl,
     })
     expect(refund.refundId).toBe('re_test_123')
@@ -390,5 +399,369 @@ describe('stripe og shipmondo med mock', () => {
     expect(mail.text).toContain('forudbestilling')
     expect(mail.text).toContain('2027')
     expect(mail.text).toContain('hele beløbet nu')
+  })
+
+  it('udelader mobilnummer når der ikke er cifre', async () => {
+    const sender = shopSenderFromEnv({
+      name: 'Naturklubben',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+      email: 'shop@example.com',
+    })
+    let posted = ''
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      posted = String(init?.body ?? '')
+      return new Response(JSON.stringify({ id: 7, pkg_no: 'DAO7' }), {
+        status: 200,
+      })
+    }
+    await createShipmondoShipment({
+      apiUser: 'user',
+      apiKey: 'key',
+      sender: sender!,
+      methodId: 'dao_pickup',
+      receiver: {
+        name: 'Test',
+        address1: 'Skovvej 1',
+        postalCode: '8000',
+        city: 'Aarhus',
+        email: 'medlem@example.com',
+        mobile: 'ingen',
+      },
+      pickupPointId: 'dao-1',
+      weightG: 250,
+      reference: 'ordre',
+      testMode: true,
+      fetchImpl,
+    })
+    expect(posted).not.toContain('"mobile"')
+  })
+})
+
+async function paidOrder(
+  t: Test,
+  profileId: Awaited<ReturnType<typeof seedMember>>['profileId'],
+) {
+  const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+    profileId,
+    productSlug: 'meshcore-node-2027',
+    productName: 'Naturklubbens egen MeshCore-node',
+    unitAmountOre: 49900,
+    shippingAmountOre: 3900,
+    shippingMethod: 'dao_pickup',
+    pickupPointId: 'dao-1',
+    pickupPointName: 'Brugsen',
+    pickupPointAddress: 'Butiksvej 2',
+    fullName: 'Test Medlem',
+    email: 'medlem@example.com',
+    phone: '12345678',
+    address1: 'Skovvej 1',
+    address2: 'stuen',
+    postalCode: '8000',
+    city: 'Aarhus',
+    expectedDelivery: '2027',
+  })
+  await t.mutation(internal.shop.attachStripeSession, {
+    orderId,
+    stripeSessionId: 'cs_test_paid',
+  })
+  await t.mutation(internal.shop.markOrderPaid, {
+    orderId,
+    stripeSessionId: 'cs_test_paid',
+    stripePaymentIntentId: 'pi_test_paid',
+    amountOre: 53800,
+    currency: 'dkk',
+  })
+  return orderId
+}
+
+describe('shop claim, sletning og isolation', () => {
+  it('afviser refundering når en forsendelse er claimet', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    await t.mutation(internal.shop.claimShipment, {
+      orderId,
+      claim: 'pending:abc',
+    })
+    await expect(
+      t.mutation(internal.shop.claimRefund, {
+        orderId,
+        claim: 'refund:1',
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+  })
+
+  it('kræver preordered før persistShipment', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    await t.mutation(internal.shop.claimShipment, {
+      orderId,
+      claim: 'pending:abc',
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.patch(orderId, { status: 'refunded' })
+    })
+    await expect(
+      t.mutation(internal.shop.persistShipment, {
+        orderId,
+        claim: 'pending:abc',
+        shipmentId: '99',
+        emailSent: false,
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+  })
+
+  it('blokerer kontosletning ved åben forudbestilling og beholder pending med session', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    await seedMember(t, 'anden-admin@example.com', true)
+    const orderId = await paidOrder(t, member.profileId)
+    await expect(
+      (await withAuthUser(t, member.userId)).mutation(
+        api.account.requestDeletion,
+        { confirmation: ACCOUNT_DELETION_CONFIRMATION },
+      ),
+    ).rejects.toBeInstanceOf(ConvexError)
+
+    await t.mutation(internal.shop.markOrderRefunded, {
+      orderId,
+      stripeRefundId: 're_test_paid',
+    })
+    const pendingId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId: member.profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+    })
+    await t.mutation(internal.shop.attachStripeSession, {
+      orderId: pendingId,
+      stripeSessionId: 'cs_test_pending',
+    })
+    const exported = await (
+      await withAuthUser(t, member.userId)
+    ).query(api.account.exportData, {})
+    expect(exported.shopOrders[0]?.phone).toBe('12345678')
+    expect(exported.shopOrders[0]?.address2).toBe('stuen')
+    expect(exported.shopOrders[0]?.pickupPointName).toBe('Brugsen')
+    expect(exported.shopOrders[0]?.expectedDelivery).toBe('2027')
+    expect(exported.shopOrders[0]?.paidAt).toBeTypeOf('number')
+
+    vi.useFakeTimers()
+    try {
+      await (
+        await withAuthUser(t, member.userId)
+      ).mutation(api.account.requestDeletion, {
+        confirmation: ACCOUNT_DELETION_CONFIRMATION,
+      })
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+    } finally {
+      vi.useRealTimers()
+    }
+    const kept = await t.run(async (ctx) => await ctx.db.get(pendingId))
+    expect(kept?.stripeSessionId).toBe('cs_test_pending')
+    const refunded = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(refunded?.pickupPointId).toBeUndefined()
+    expect(refunded?.address1).toBe('')
+  })
+
+  it('viser kun egne ordrer', async () => {
+    const t = setup()
+    const a = await seedMember(t, 'a@example.com')
+    const b = await seedMember(t, 'b@example.com')
+    await paidOrder(t, a.profileId)
+    const asB = await withAuthUser(t, b.userId)
+    expect(await asB.query(api.shop.myOrders, {})).toEqual([])
+  })
+})
+
+describe('stripe webhook', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  async function signedWebhook(t: Test, body: string): Promise<Response> {
+    const secret = fakeWebhookSecret()
+    const timestamp = Math.floor(Date.now() / 1000)
+    const sig = await hmacSha256Hex(secret, `${timestamp}.${body}`)
+    return await t.fetch('/stripe/webhook', {
+      method: 'POST',
+      headers: { 'Stripe-Signature': `t=${timestamp},v1=${sig}` },
+      body,
+    })
+  }
+
+  it('tager imod betalte sessioner selv om nyt køb er slået fra', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
+    delete env.PAID_CHECKOUT_ENABLED
+
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId: member.profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+    })
+    await t.mutation(internal.shop.attachStripeSession, {
+      orderId,
+      stripeSessionId: 'cs_test_hook',
+    })
+    const body = JSON.stringify({
+      type: 'checkout.session.completed',
+      livemode: false,
+      data: {
+        object: {
+          id: 'cs_test_hook',
+          payment_status: 'paid',
+          currency: 'dkk',
+          amount_total: 53800,
+          payment_intent: 'pi_test_hook',
+          metadata: {
+            naturklubben_shop: 'true',
+            order_id: orderId,
+          },
+        },
+      },
+    })
+    const response = await signedWebhook(t, body)
+    expect(response.status).toBe(200)
+    const order = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(order?.status).toBe('preordered')
+  })
+
+  it('annullerer pending når checkout-sessionen udløber', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId: member.profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+    })
+    await t.mutation(internal.shop.attachStripeSession, {
+      orderId,
+      stripeSessionId: 'cs_test_expired',
+    })
+    const response = await signedWebhook(
+      t,
+      JSON.stringify({
+        type: 'checkout.session.expired',
+        livemode: false,
+        data: { object: { id: 'cs_test_expired' } },
+      }),
+    )
+    expect(response.status).toBe(200)
+    const order = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(order?.status).toBe('cancelled')
+  })
+})
+
+describe('checkout shipment refund actions', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('annullerer pending hvis Stripe-sessionen fejler', async () => {
+    const env = testEnv()
+    env.PAID_CHECKOUT_ENABLED = 'true'
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(JSON.stringify({ error: true }), { status: 500 }),
+    )
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const asMember = await withAuthUser(t, member.userId)
+    const asAdmin = await withAuthUser(
+      t,
+      (await seedMember(t, 'admin@example.com', true)).userId,
+    )
+    await asAdmin.mutation(api.shop.adminSetProductPrice, {
+      productSlug: 'meshcore-node-2027',
+      priceOre: 49900,
+    })
+    await asAdmin.mutation(api.shop.adminSetShippingPrice, {
+      method: 'dao_pickup',
+      priceOre: 3900,
+    })
+    await expect(
+      asMember.action(api.shopCheckout.createCheckout, {
+        productSlug: 'meshcore-node-2027',
+        shippingMethod: 'dao_pickup',
+        fullName: 'Test Medlem',
+        email: 'medlem@example.com',
+        address1: 'Skovvej 1',
+        postalCode: '8000',
+        city: 'Aarhus',
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+    const orders = await asMember.query(api.shop.myOrders, {})
+    expect(orders[0]?.status).toBe('cancelled')
+  })
+
+  it('tvinger Shipmondo-testtilstand uden for produktion og springer købermail over', async () => {
+    const env = testEnv()
+    env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
+    env.SHIPMONDO_API_USER = 'user'
+    env.SHIPMONDO_API_KEY = 'key'
+    env.SHOP_SENDER_NAME = 'Naturklubben'
+    env.SHOP_SENDER_ADDRESS1 = 'Skovvej 1'
+    env.SHOP_SENDER_POSTAL_CODE = '8000'
+    env.SHOP_SENDER_CITY = 'Aarhus'
+    env.SHOP_SENDER_EMAIL = 'shop@example.com'
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      calls.push(String(url) + String(init?.body ?? ''))
+      return new Response(JSON.stringify({ id: 42, pkg_no: 'DAO123' }), {
+        status: 200,
+      })
+    })
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const admin = await seedMember(t, 'admin@example.com', true)
+    const orderId = await paidOrder(t, member.profileId)
+    const result = await (
+      await withAuthUser(t, admin.userId)
+    ).action(api.shopCheckout.adminCreateShipment, { orderId })
+    expect(result.testMode).toBe(true)
+    expect(result.emailSent).toBe(false)
+    expect(calls.some((call) => call.includes('"test_mode":true'))).toBe(true)
+    expect(calls.some((call) => call.includes('api.resend.com'))).toBe(false)
+    const order = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(order?.status).toBe('shipped')
   })
 })

@@ -3,7 +3,7 @@ export const SHOP_SOURCES = {
     'https://kriseinformation.dk/hvad-kan-du-goere-inden-en-krise/opbyg-dit-hjemmeberedskab/',
   samsik: 'https://samsik.dk/forberedt/',
   pamphlet:
-    'https://samsik.dk/wp-content/uploads/2025/08/Forberedt-paa-kriser_print-venlig-version.pdf',
+    'https://kriseinformation.dk/media/o0qm0eoz/forberedt-paa-kriser-dansk.pdf',
   brsNews: 'https://www.brs.dk/da/nyheder/2024/forberedt-paa-kriser/',
   siren: 'https://www.brs.dk/da/sirenen/',
   prepare:

@@ -17,6 +17,7 @@ export type AccountDeletionErrorCode =
   | 'invalid_confirmation'
   | 'invalid_password'
   | 'last_admin'
+  | 'open_preorder'
   | 'not_a_member'
   | 'unknown'
 
@@ -43,6 +44,9 @@ export function toAccountDeletionError(caught: unknown): AccountDeletionError {
   if (message.includes('LAST_ADMIN')) {
     return new AccountDeletionError('last_admin')
   }
+  if (message.includes('SHOP_OPEN_PREORDER')) {
+    return new AccountDeletionError('open_preorder')
+  }
   if (message.includes('NOT_A_MEMBER')) {
     return new AccountDeletionError('not_a_member')
   }
@@ -60,6 +64,8 @@ export function accountDeletionErrorMessage(error: unknown): string {
       return 'Forkert adgangskode.'
     case 'last_admin':
       return 'Du er klubbens sidste administrator. Udpeg en ny administrator, før du sletter kontoen.'
+    case 'open_preorder':
+      return 'Du har en åben forudbestilling. Den skal sendes eller refunderes, før kontoen kan slettes.'
     case 'not_a_member':
       return 'Du er ikke logget ind som medlem. Log ind igen og prøv en gang til.'
     default:

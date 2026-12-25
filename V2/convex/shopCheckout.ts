@@ -6,7 +6,6 @@ import type { Id } from './_generated/dataModel'
 import type { PickupPoint } from './shopShipmondo'
 import {
   createShipmondoShipment,
-  fetchShipmondoLabelPdf,
   listPickupPoints,
   shipmondoEnabled,
   shopSenderFromEnv,
@@ -17,7 +16,7 @@ import {
   isProductionConvex,
   refundStripePayment,
   stripeCheckoutEnabled,
-  stripeSecretKeyKind,
+  stripeWebhookEnabled,
 } from './shopStripe'
 import {
   preorderConfirmationMail,
@@ -172,32 +171,38 @@ export const createCheckout = action({
       expectedDelivery: quote.expectedDelivery ?? undefined,
     })
 
-    const session = await createStripeCheckoutSession({
-      secretKey: env.STRIPE_SECRET_KEY!.trim(),
-      customerEmail: email,
-      productName: quote.product.preorder
-        ? `${quote.product.name} (forudbestilling)`
-        : quote.product.name,
-      productDescription: quote.product.preorder
-        ? `Forudbestilling. Forventet levering: ${quote.expectedDelivery ?? '2027'}. Prisen er inkl. 25 % moms.`
-        : quote.product.summary,
-      unitAmountOre: quote.priceOre,
-      shippingLabel: quote.shippingLabel,
-      shippingAmountOre: quote.shippingPriceOre,
-      orderId,
-      successUrl: shopPageUrl(
-        `/shop/ordre?status=ok&ordre=${encodeURIComponent(orderId)}`,
-      ),
-      cancelUrl: shopPageUrl('/shop/ordre?status=annulleret'),
-      fetchImpl: fetch,
-    })
+    try {
+      const session = await createStripeCheckoutSession({
+        secretKey: env.STRIPE_SECRET_KEY!.trim(),
+        customerEmail: email,
+        productName: quote.product.preorder
+          ? `${quote.product.name} (forudbestilling)`
+          : quote.product.name,
+        productDescription: quote.product.preorder
+          ? `Forudbestilling. Forventet levering: ${quote.expectedDelivery ?? '2027'}. Prisen er inkl. 25 % moms.`
+          : quote.product.summary,
+        unitAmountOre: quote.priceOre,
+        shippingLabel: quote.shippingLabel,
+        shippingAmountOre: quote.shippingPriceOre,
+        orderId,
+        successUrl: shopPageUrl(
+          `/shop/ordre?status=ok&ordre=${encodeURIComponent(orderId)}`,
+        ),
+        cancelUrl: shopPageUrl('/shop/ordre?status=annulleret'),
+        fetchImpl: fetch,
+      })
 
-    await ctx.runMutation(internal.shop.attachStripeSession, {
-      orderId,
-      stripeSessionId: session.id,
-    })
+      await ctx.runMutation(internal.shop.attachStripeSession, {
+        orderId,
+        stripeSessionId: session.id,
+      })
 
-    return { url: session.url, orderId }
+      return { url: session.url, orderId }
+    } catch (error) {
+      await ctx.runMutation(internal.shop.cancelPendingOrder, { orderId })
+      if (error instanceof ConvexError) throw error
+      throw new ConvexError('STRIPE_SESSION_FAILED')
+    }
   },
 })
 
@@ -241,24 +246,24 @@ export const adminCreateShipment = action({
       throw new ConvexError('SHOP_RECEIVER_EMAIL_REQUIRED')
     }
 
-    const testMode = args.testMode === true
+    const testMode =
+      !isProductionConvex(env.CONVEX_CLOUD_URL) || args.testMode === true
     const claim = `pending:${crypto.randomUUID()}`
-    if (!testMode) {
-      const claimed = await ctx.runMutation(internal.shop.claimShipment, {
-        orderId: order._id,
-        claim,
-      })
-      if (claimed.existing && claimed.shipmentId) {
-        return {
-          existing: true,
-          shipmentId: claimed.shipmentId,
-          trackingCode: order.shipmondoTrackingCode ?? null,
-        }
+    const claimed = await ctx.runMutation(internal.shop.claimShipment, {
+      orderId: order._id,
+      claim,
+    })
+    if (claimed.existing && claimed.shipmentId) {
+      return {
+        existing: true,
+        shipmentId: claimed.shipmentId,
+        trackingCode: order.shipmondoTrackingCode ?? null,
       }
     }
 
+    let created: { shipmentId: string; trackingCode: string | null }
     try {
-      const created = await createShipmondoShipment({
+      created = await createShipmondoShipment({
         apiUser: env.SHIPMONDO_API_USER!.trim(),
         apiKey: env.SHIPMONDO_API_KEY!.trim(),
         sender,
@@ -278,59 +283,51 @@ export const adminCreateShipment = action({
         testMode,
         fetchImpl: fetch,
       })
+    } catch (error) {
+      await ctx.runMutation(internal.shop.releaseShipmentClaim, {
+        orderId: order._id,
+        claim,
+      })
+      if (error instanceof ConvexError) throw error
+      throw new ConvexError('SHIPMONDO_SHIPMENT_FAILED')
+    }
 
+    await ctx.runMutation(internal.shop.persistShipment, {
+      orderId: order._id,
+      claim,
+      shipmentId: created.shipmentId,
+      trackingCode: created.trackingCode ?? undefined,
+      emailSent: false,
+    })
+
+    let emailSent = false
+    if (!testMode) {
       try {
-        await fetchShipmondoLabelPdf({
-          apiUser: env.SHIPMONDO_API_USER!.trim(),
-          apiKey: env.SHIPMONDO_API_KEY!.trim(),
-          shipmentId: created.shipmentId,
+        const mail = shippedMail({
+          fullName: order.fullName,
+          productName: order.productName,
+          shippingLabel: shippingLabelFor(order.shippingMethod),
+          trackingCode: created.trackingCode,
           testMode,
+        })
+        emailSent = await sendShopMail({
+          apiKey: env.RESEND_API_KEY,
+          from: env.AUTH_EMAIL_FROM,
+          to: order.email,
+          ...mail,
           fetchImpl: fetch,
         })
       } catch {
-        // Forsendelsen er oprettet. Manglende PDF må ikke rulle den tilbage.
+        emailSent = false
       }
+    }
 
-      const mail = shippedMail({
-        fullName: order.fullName,
-        productName: order.productName,
-        shippingLabel: shippingLabelFor(order.shippingMethod),
-        trackingCode: created.trackingCode,
-        testMode,
-      })
-      const emailSent = await sendShopMail({
-        apiKey: env.RESEND_API_KEY,
-        from: env.AUTH_EMAIL_FROM,
-        to: order.email,
-        ...mail,
-        fetchImpl: fetch,
-      })
-
-      if (!testMode) {
-        await ctx.runMutation(internal.shop.persistShipment, {
-          orderId: order._id,
-          claim,
-          shipmentId: created.shipmentId,
-          trackingCode: created.trackingCode ?? undefined,
-          emailSent,
-        })
-      }
-
-      return {
-        existing: false,
-        shipmentId: created.shipmentId,
-        trackingCode: created.trackingCode,
-        emailSent,
-        testMode,
-      }
-    } catch (error) {
-      if (!testMode) {
-        await ctx.runMutation(internal.shop.releaseShipmentClaim, {
-          orderId: order._id,
-          claim,
-        })
-      }
-      throw error
+    return {
+      existing: false,
+      shipmentId: created.shipmentId,
+      trackingCode: created.trackingCode,
+      emailSent,
+      testMode,
     }
   },
 })
@@ -342,28 +339,54 @@ export const adminRefund = action({
       orderId: args.orderId,
     })
     if (!order) throw new ConvexError('SHOP_ORDER_MISSING')
-    if (order.status !== 'preordered') {
+    if (order.status !== 'preordered' && order.status !== 'refunded') {
       throw new ConvexError('SHOP_ORDER_NOT_PREORDERED')
     }
-    if (!order.stripePaymentIntentId) {
-      throw new ConvexError('SHOP_PAYMENT_MISSING')
+    if (order.shipmondoShipmentId) {
+      throw new ConvexError('SHOP_SHIPMENT_STARTED')
     }
-    const kind = stripeSecretKeyKind(env.STRIPE_SECRET_KEY)
-    const prod = isProductionConvex(env.CONVEX_CLOUD_URL)
-    if (prod ? kind !== 'live' : kind !== 'test') {
+    if (
+      !stripeWebhookEnabled({
+        secretKey: env.STRIPE_SECRET_KEY,
+        webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        cloudUrl: env.CONVEX_CLOUD_URL,
+      })
+    ) {
       throw new ConvexError('SHOP_CHECKOUT_DISABLED')
     }
 
-    const refund = await refundStripePayment({
-      secretKey: env.STRIPE_SECRET_KEY!.trim(),
-      paymentIntentId: order.stripePaymentIntentId,
-      fetchImpl: fetch,
-    })
-    await ctx.runMutation(internal.shop.markOrderRefunded, {
+    const claim = `refund:${crypto.randomUUID()}`
+    const claimed = await ctx.runMutation(internal.shop.claimRefund, {
       orderId: order._id,
-      stripeRefundId: refund.refundId,
+      claim,
     })
-    return { refundId: refund.refundId }
+    if (claimed.duplicate) {
+      return { refundId: order.stripeRefundId ?? 'already-refunded' }
+    }
+    if (!claimed.paymentIntentId) {
+      throw new ConvexError('SHOP_PAYMENT_MISSING')
+    }
+
+    try {
+      const refund = await refundStripePayment({
+        secretKey: env.STRIPE_SECRET_KEY!.trim(),
+        paymentIntentId: claimed.paymentIntentId,
+        idempotencyKey: `shop-refund-${order._id}`,
+        fetchImpl: fetch,
+      })
+      await ctx.runMutation(internal.shop.markOrderRefunded, {
+        orderId: order._id,
+        stripeRefundId: refund.refundId,
+      })
+      return { refundId: refund.refundId }
+    } catch (error) {
+      await ctx.runMutation(internal.shop.releaseRefundClaim, {
+        orderId: order._id,
+        claim,
+      })
+      if (error instanceof ConvexError) throw error
+      throw new ConvexError('STRIPE_REFUND_FAILED')
+    }
   },
 })
 

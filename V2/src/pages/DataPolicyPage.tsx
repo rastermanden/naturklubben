@@ -123,10 +123,14 @@ export default function DataPolicyPage() {
           <p className="mt-2">
             Hvis du siger, at du er interesseret i et produkt, gemmer vi det på
             din profil. Hvis du forudbestiller, gemmer vi navn, e-mail, telefon,
-            leveringsadresse, fragttype og betalingsstatus, så pakken kan
-            sendes. Stripe behandler selve betalingen. Shipmondo bruges, når
-            pakken sendes. Ved kontosletning slettes din interesse. Betalte
-            ordrer bliver stående uden navn, e-mail og adresse.
+            leveringsadresse, pakkeshop, fragttype og betalingsstatus, så pakken
+            kan sendes. Stripe behandler selve betalingen. Shipmondo bruges, når
+            pakken sendes. Ved kontosletning slettes din interesse. En åben
+            forudbestilling skal sendes eller refunderes, før kontoen kan
+            slettes. Når pakken er sendt eller beløbet er refunderet, bliver
+            ordren stående uden navn, e-mail, telefon, adresse og pakkeshop. En
+            ubetalt ordre med en åben Stripe-session bliver stående, indtil
+            betalingen er afklaret.
           </p>
         </section>
 

@@ -47,6 +47,15 @@ export function stripeCheckoutEnabled(input: {
   cloudUrl: string | undefined
 }): boolean {
   if (input.paidCheckoutEnabled !== 'true') return false
+  return stripeWebhookEnabled(input)
+}
+
+/** Webhook skal stadig tage imod betalte sessioner, selv om nyt køb er slået fra. */
+export function stripeWebhookEnabled(input: {
+  secretKey: string | undefined
+  webhookSecret: string | undefined
+  cloudUrl: string | undefined
+}): boolean {
   const kind = stripeSecretKeyKind(input.secretKey)
   const webhook = input.webhookSecret?.trim() ?? ''
   if (!WEBHOOK_SECRET_RE.test(webhook)) return false
@@ -132,8 +141,6 @@ export async function createStripeCheckoutSession(
   params.set('customer_email', input.customerEmail)
   params.set('payment_method_types[0]', 'card')
   params.set('payment_method_types[1]', 'mobilepay')
-  params.set('shipping_address_collection[allowed_countries][0]', 'DK')
-  params.set('phone_number_collection[enabled]', 'true')
   params.set('line_items[0][quantity]', '1')
   params.set('line_items[0][price_data][currency]', 'dkk')
   params.set(
@@ -194,6 +201,7 @@ export async function createStripeCheckoutSession(
 export async function refundStripePayment(input: {
   secretKey: string
   paymentIntentId: string
+  idempotencyKey: string
   fetchImpl: typeof fetch
 }): Promise<{ refundId: string }> {
   const params = new URLSearchParams()
@@ -203,6 +211,7 @@ export async function refundStripePayment(input: {
     headers: {
       Authorization: `Bearer ${input.secretKey.trim()}`,
       'Content-Type': 'application/x-www-form-urlencoded',
+      'Idempotency-Key': input.idempotencyKey,
     },
     body: params.toString(),
     signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),

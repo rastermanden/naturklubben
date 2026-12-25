@@ -81,6 +81,7 @@ export const shopTables = {
     city: v.string(),
     stripeSessionId: v.optional(v.string()),
     stripePaymentIntentId: v.optional(v.string()),
+    stripeRefundClaim: v.optional(v.string()),
     shipmondoShipmentId: v.optional(v.string()),
     shipmondoTrackingCode: v.optional(v.string()),
     shippedEmailSentAt: v.optional(v.number()),
@@ -93,5 +94,6 @@ export const shopTables = {
     .index('by_profile', ['profileId'])
     .index('by_status', ['status'])
     .index('by_stripe_session', ['stripeSessionId'])
+    .index('by_stripe_payment_intent', ['stripePaymentIntentId'])
     .index('by_created', ['createdAt']),
 }

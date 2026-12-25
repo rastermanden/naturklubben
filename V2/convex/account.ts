@@ -271,6 +271,14 @@ export const requestDeletion = mutation({
       throw new ConvexError('LAST_ADMIN')
     }
 
+    const openPreorder = await ctx.db
+      .query('shopOrders')
+      .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
+      .collect()
+    if (openPreorder.some((order) => order.status === 'preordered')) {
+      throw new ConvexError('SHOP_OPEN_PREORDER')
+    }
+
     await ctx.db.patch(profile._id, { deletionReservedAt: now })
     await ctx.scheduler.runAfter(0, internal.account.completeDeletion, {
       profileId: profile._id,

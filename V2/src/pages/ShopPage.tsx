@@ -20,6 +20,8 @@ const SHOP_ERRORS: Record<string, string> = {
   SHOP_EMAIL_INVALID: 'Skriv en gyldig e-mailadresse.',
   SHOP_PICKUP_INVALID: 'Vælg en pakkeshop.',
   NOT_A_MEMBER: 'Du skal være logget ind som medlem.',
+  STRIPE_SESSION_FAILED: 'Betalingen kunne ikke startes. Prøv igen.',
+  SHOP_PRODUCT_UNKNOWN: 'Produktet findes ikke.',
 }
 
 function shopError(error: unknown): string {
@@ -462,7 +464,7 @@ export default function ShopPage() {
           Erhvervsstyrelsen.
         </p>
         <p className="text-ink-body">
-          Elektriske apparater og elektronik skal CE-mærkes, før de må sælges i
+          Elektrisk materiel og radioudstyr skal CE-mærkes, før det må sælges i
           EØS. CE-mærket er fabrikantens egen erklæring. Det er ikke en
           myndighedsgodkendelse. Produktet skal have brugsanvisning og
           sikkerhedsoplysninger på dansk, når det er nødvendigt for sikker brug.
