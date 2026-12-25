@@ -203,18 +203,14 @@ export default function ShopPage() {
 
       {product && (
         <article className="flex flex-col gap-4 rounded-xl border border-line-soft bg-surface p-4 sm:p-6">
-          <div className="flex items-start gap-3">
-            <div>
-              {product.badge && (
-                <p className="text-sm font-medium text-accent">
-                  {product.badge}
-                </p>
-              )}
-              <h2 className="text-xl font-semibold text-ink-body">
-                {product.name}
-              </h2>
-              <p className="text-ink-muted">{product.summary}</p>
-            </div>
+          <div>
+            {product.badge && (
+              <p className="text-sm font-medium text-accent">{product.badge}</p>
+            )}
+            <h2 className="text-xl font-semibold text-ink-body">
+              {product.name}
+            </h2>
+            <p className="text-ink-muted">{product.summary}</p>
           </div>
 
           {product.slug === 'meshcore-node-2027' && <MeshCoreGallery />}
