@@ -166,7 +166,7 @@ export default function ShopPage() {
             ))}
           </ul>
           <div>
-            <h3 className="font-medium text-ink-body">Det kommer der</h3>
+            <h3 className="font-medium text-ink-body">På vej</h3>
             <ul className="list-disc space-y-1 pl-5 text-ink-body">
               {product.lineup.map((line) => (
                 <li key={line}>{line}</li>
@@ -418,15 +418,16 @@ export default function ShopPage() {
           ned.
         </p>
         <p className="text-ink-body">
-          Kilderne er Styrelsen for Samfundssikkerhed på{' '}
+          Tallene om tre døgn står på{' '}
           <a className="underline" href={SHOP_SOURCES.threeDays}>
             kriseinformation.dk
           </a>
-          , pjecen{' '}
+          . Pjecen{' '}
           <a className="underline" href={SHOP_SOURCES.pamphlet}>
             Forberedt på kriser
           </a>{' '}
-          og Beredskabsstyrelsens side fra 2024 på{' '}
+          ligger hos Styrelsen for Samfundssikkerhed. Beredskabsstyrelsen skrev
+          om pjecen i 2024 på{' '}
           <a className="underline" href={SHOP_SOURCES.brsNews}>
             brs.dk
           </a>
@@ -437,9 +438,9 @@ export default function ShopPage() {
           .
         </p>
         <p className="text-ink-body">
-          Noden erstatter ikke 112 og ikke myndighedernes varsler. Ring 1-1-2
-          ved en akut nødsituation. Lyt til DR eller TV 2. S!RENEN er
-          myndighedernes varsel på mobilen. Læs mere hos{' '}
+          Noden erstatter ikke 112 og ikke myndighedernes varsler. Ring 112 ved
+          en akut nødsituation. Lyt til DR eller TV 2. S!RENEN er myndighedernes
+          varsel på mobilen. Læs mere hos{' '}
           <a className="underline" href={SHOP_SOURCES.prepare}>
             Beredskabsstyrelsen
           </a>{' '}

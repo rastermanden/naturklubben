@@ -6,8 +6,12 @@ import { formatOre, orderStatusLabel } from '../features/shop/shopCopy'
 export default function ShopOrderPage() {
   const [params] = useSearchParams()
   const status = params.get('status')
+  const orderId = params.get('ordre')
   const orders = useQuery(api.shop.myOrders, {})
-  const latest = orders?.[0]
+  const shown =
+    orderId === null
+      ? orders?.[0]
+      : (orders?.find((order) => order.id === orderId) ?? null)
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
@@ -24,14 +28,14 @@ export default function ShopOrderPage() {
           får en mail, der siger, at det er en forudbestilling.
         </p>
       )}
-      {latest && (
+      {shown && (
         <section className="rounded-xl border border-line-soft bg-surface p-4">
-          <p className="font-medium text-ink-body">{latest.productName}</p>
-          <p className="text-ink-muted">{orderStatusLabel(latest.status)}</p>
-          <p className="text-ink-muted">{formatOre(latest.amountOre)}</p>
-          {latest.expectedDelivery && (
+          <p className="font-medium text-ink-body">{shown.productName}</p>
+          <p className="text-ink-muted">{orderStatusLabel(shown.status)}</p>
+          <p className="text-ink-muted">{formatOre(shown.amountOre)}</p>
+          {shown.expectedDelivery && (
             <p className="text-ink-muted">
-              Forventet levering: {latest.expectedDelivery}
+              Forventet levering: {shown.expectedDelivery}
             </p>
           )}
         </section>

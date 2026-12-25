@@ -477,6 +477,9 @@ export const markOrderPaid = internalMutation({
     ) {
       return { duplicate: true, orderId: order._id }
     }
+    if (order.status !== 'pending') {
+      throw new ConvexError('SHOP_ORDER_NOT_PENDING')
+    }
     if (order.amountOre !== args.amountOre) {
       throw new ConvexError('SHOP_AMOUNT_MISMATCH')
     }

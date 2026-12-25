@@ -75,8 +75,10 @@ describe('ShopPage', () => {
     expect(
       screen.getByRole('button', { name: 'Forudbestil og betal' }),
     ).toHaveProperty('disabled', true)
-    expect(screen.getByText(/tre døgn/)).toBeTruthy()
+    expect(screen.getAllByText(/tre døgn/).length).toBeGreaterThan(0)
     expect(screen.getByText(/9 liter vand/)).toBeTruthy()
     expect(screen.getByText(/CE-mærkes/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'På vej' })).toBeTruthy()
+    expect(screen.getByText(/Ring 112/)).toBeTruthy()
   })
 })

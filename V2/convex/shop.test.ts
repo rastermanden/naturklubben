@@ -150,6 +150,35 @@ describe('shop interesse og pris', () => {
     const refunded = await asMember.query(api.shop.myOrders, {})
     expect(refunded[0]?.status).toBe('refunded')
   })
+
+  it('lader ikke en annulleret ordre blive forudbestilt', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await t.mutation(internal.shop.insertPendingOrder, {
+      profileId: member.profileId,
+      productSlug: 'meshcore-node-2027',
+      productName: 'Naturklubbens egen MeshCore-node',
+      unitAmountOre: 49900,
+      shippingAmountOre: 3900,
+      shippingMethod: 'dao_pickup',
+      fullName: 'Test Medlem',
+      email: 'medlem@example.com',
+      address1: 'Skovvej 1',
+      postalCode: '8000',
+      city: 'Aarhus',
+      expectedDelivery: '2027',
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.patch(orderId, { status: 'cancelled' })
+    })
+    await expect(
+      t.mutation(internal.shop.markOrderPaid, {
+        orderId,
+        stripeSessionId: 'cs_test_cancelled',
+        amountOre: 53800,
+      }),
+    ).rejects.toBeInstanceOf(ConvexError)
+  })
 })
 
 describe('stripe og shipmondo med mock', () => {
