@@ -44,6 +44,16 @@ type Env = {
   readonly SITE_URL: string | undefined;
   readonly APP_BASE_PATH: string | undefined;
   readonly ASSISTANT_MENTION_EMAIL: string | undefined;
+  readonly PAID_CHECKOUT_ENABLED: string | undefined;
+  readonly STRIPE_SECRET_KEY: string | undefined;
+  readonly STRIPE_WEBHOOK_SECRET: string | undefined;
+  readonly SHIPMONDO_API_USER: string | undefined;
+  readonly SHIPMONDO_API_KEY: string | undefined;
+  readonly SHOP_SENDER_NAME: string | undefined;
+  readonly SHOP_SENDER_ADDRESS1: string | undefined;
+  readonly SHOP_SENDER_POSTAL_CODE: string | undefined;
+  readonly SHOP_SENDER_CITY: string | undefined;
+  readonly SHOP_SENDER_EMAIL: string | undefined;
 };
 
 /**

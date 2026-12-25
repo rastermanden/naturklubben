@@ -39,6 +39,7 @@ describe('Navbar', () => {
       'Kalender',
       'Billeder',
       'Chat',
+      'Shop',
       'Medlemmer',
       'Nyheder',
       'Profil',

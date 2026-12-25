@@ -284,6 +284,12 @@ export const ANNOUNCEMENTS = [
     body: 'Åbn turen i kalenderen. Er der mad og indkøb, kan du skrive pålæg, brød, snacks eller andet på listen. Hovedretten står øverst, og den, der køber ind, kan se det hele samlet.',
     path: 'kalender',
   },
+  {
+    slug: 'shop-meshcore-2027',
+    title: 'Shoppen er åben: forudbestil klubbens MeshCore-node',
+    body: 'Under Shop kan du sige, at du er interesseret i Naturklubbens egen MeshCore-node, eller forudbestille den, når prisen er sat. Du betaler hele beløbet nu. Noden sendes i 2027.',
+    path: 'shop',
+  },
 ] as const
 
 /** Hvor længe en nyhed kan nå at blive sendt, efter den er udgivet. */

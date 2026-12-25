@@ -41,6 +41,7 @@ export const navLinks: readonly NavLinkItem[] = [
   { to: '/kalender', label: 'Kalender', requiresAuth: true },
   { to: '/billeder', label: 'Billeder', requiresAuth: true },
   { to: '/chat', label: 'Chat', requiresAuth: true },
+  { to: '/shop', label: 'Shop', requiresAuth: true },
   { to: '/medlemmer', label: 'Medlemmer', requiresAuth: true },
   { to: '/nyheder', label: 'Nyheder', requiresAuth: true },
   { to: '/profil', label: 'Profil', requiresAuth: true },

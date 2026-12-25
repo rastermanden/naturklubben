@@ -8,6 +8,7 @@ import { audioTables } from './tables/audio'
 import { notificationTables } from './tables/notifications'
 import { communityTables } from './tables/community'
 import { migrateTables } from './tables/migrate'
+import { shopTables } from './tables/shop'
 
 /**
  * V2's samlede skema.
@@ -31,4 +32,5 @@ export default defineSchema({
   ...notificationTables,
   ...communityTables,
   ...migrateTables,
+  ...shopTables,
 })

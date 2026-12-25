@@ -46,6 +46,14 @@ import type * as push from "../push.js";
 import type * as pushSend from "../pushSend.js";
 import type * as roundRobin from "../roundRobin.js";
 import type * as rules from "../rules.js";
+import type * as shop from "../shop.js";
+import type * as shopCatalog from "../shopCatalog.js";
+import type * as shopCheckout from "../shopCheckout.js";
+import type * as shopMail from "../shopMail.js";
+import type * as shopShipmondo from "../shopShipmondo.js";
+import type * as shopShipping from "../shopShipping.js";
+import type * as shopStripe from "../shopStripe.js";
+import type * as shopWebhook from "../shopWebhook.js";
 import type * as tables_audio from "../tables/audio.js";
 import type * as tables_calendar from "../tables/calendar.js";
 import type * as tables_chat from "../tables/chat.js";
@@ -54,6 +62,7 @@ import type * as tables_gallery from "../tables/gallery.js";
 import type * as tables_members from "../tables/members.js";
 import type * as tables_migrate from "../tables/migrate.js";
 import type * as tables_notifications from "../tables/notifications.js";
+import type * as tables_shop from "../tables/shop.js";
 import type * as tournaments from "../tournaments.js";
 
 import type {
@@ -101,6 +110,14 @@ declare const fullApi: ApiFromModules<{
   pushSend: typeof pushSend;
   roundRobin: typeof roundRobin;
   rules: typeof rules;
+  shop: typeof shop;
+  shopCatalog: typeof shopCatalog;
+  shopCheckout: typeof shopCheckout;
+  shopMail: typeof shopMail;
+  shopShipmondo: typeof shopShipmondo;
+  shopShipping: typeof shopShipping;
+  shopStripe: typeof shopStripe;
+  shopWebhook: typeof shopWebhook;
   "tables/audio": typeof tables_audio;
   "tables/calendar": typeof tables_calendar;
   "tables/chat": typeof tables_chat;
@@ -109,6 +126,7 @@ declare const fullApi: ApiFromModules<{
   "tables/members": typeof tables_members;
   "tables/migrate": typeof tables_migrate;
   "tables/notifications": typeof tables_notifications;
+  "tables/shop": typeof tables_shop;
   tournaments: typeof tournaments;
 }>;
 

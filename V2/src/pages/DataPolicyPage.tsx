@@ -119,6 +119,18 @@ export default function DataPolicyPage() {
         </section>
 
         <section>
+          <h2 className="text-xl font-semibold text-ink-body">Shop</h2>
+          <p className="mt-2">
+            Hvis du siger, at du er interesseret i et produkt, gemmer vi det på
+            din profil. Hvis du forudbestiller, gemmer vi navn, e-mail, telefon,
+            leveringsadresse, fragttype og betalingsstatus, så pakken kan
+            sendes. Stripe behandler selve betalingen. Shipmondo bruges, når
+            pakken sendes. Ved kontosletning slettes din interesse. Betalte
+            ordrer bliver stående uden navn, e-mail og adresse.
+          </p>
+        </section>
+
+        <section>
           <h2 className="text-xl font-semibold text-ink-body">
             Inaktive konti
           </h2>

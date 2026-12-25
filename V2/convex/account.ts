@@ -5,6 +5,7 @@ import { ConvexError, v } from 'convex/values'
 import { currentUserId, requireProfile } from './authz'
 import { removePhotoFromAlbum, photoFileUrl, videoFileUrl } from './gallery'
 import { audioFileUrl } from './audio'
+import { clearMemberShop, exportMemberShop } from './shop'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -203,6 +204,7 @@ export const exportData = query({
       gameScores,
       memberBadges,
       mealWishes: await exportMealWishes(ctx, profile._id),
+      ...(await exportMemberShop(ctx, profile._id)),
     }
   },
 })
@@ -434,6 +436,7 @@ async function deleteAccount(ctx: MutationCtx, profileId: Id<'profiles'>) {
   }
   await deleteMemberGallery(ctx, profileId)
   await deleteMemberAudio(ctx, profileId)
+  await clearMemberShop(ctx, profileId)
 
   // 6. Kalenderen: tilmeldinger, opgaver og begivenhedernes ophav.
   await clearMemberCalendar(ctx, profileId)

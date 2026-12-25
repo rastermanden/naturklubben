@@ -1,0 +1,82 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getFunctionName } from 'convex/server'
+
+const mocks = vi.hoisted(() => ({
+  catalog: {
+    products: [
+      {
+        slug: 'meshcore-node-2027',
+        name: 'Naturklubbens egen MeshCore-node',
+        badge: 'Nyhed 2027',
+        summary: 'En lille radio.',
+        facts: [
+          'Sender tekstbeskeder over LoRa uden mobilnet og uden internet.',
+        ],
+        lineup: ['Håndholdte Companion-noder til medlemmer.'],
+        plannedYear: 2027,
+        defaultExpectedDelivery: '2027',
+        preorder: true,
+        priceOre: null as number | null,
+        expectedDelivery: '2027',
+        interestCount: 2,
+        viewerInterested: false,
+      },
+    ],
+    shipping: [
+      {
+        id: 'dao_pickup',
+        label: 'DAO pakkeshop',
+        pickup: true,
+        carrier: 'dao',
+        isDefault: true,
+        priceOre: null as number | null,
+      },
+    ],
+  },
+}))
+
+vi.mock('convex/react', () => ({
+  useQuery: (query: unknown) => {
+    const name = getFunctionName(query as never)
+    if (name === 'shop:catalog') return mocks.catalog
+    if (name === 'shopCheckout:checkoutStatus') {
+      return { checkoutEnabled: false, pickupSearchEnabled: false }
+    }
+    if (name === 'shop:myOrders') return []
+    return undefined
+  },
+  useMutation: () => vi.fn(),
+  useAction: () => vi.fn(),
+}))
+
+import ShopPage from './ShopPage'
+
+afterEach(cleanup)
+
+describe('ShopPage', () => {
+  it('viser nyheden, prisen der kommer, og at køb er lukket uden pris', () => {
+    render(
+      <MemoryRouter>
+        <ShopPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('heading', { name: 'Shop' })).toBeTruthy()
+    expect(screen.getByText('Nyhed 2027')).toBeTruthy()
+    expect(screen.getByText('Pris kommer')).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Jeg er interesseret' }),
+    ).toBeTruthy()
+    expect(screen.getByText('2 medlemmer er interesseret')).toBeTruthy()
+    expect(
+      screen.getByText('Køb er lukket, indtil prisen er sat.'),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Forudbestil og betal' }),
+    ).toHaveProperty('disabled', true)
+    expect(screen.getByText(/tre døgn/)).toBeTruthy()
+    expect(screen.getByText(/9 liter vand/)).toBeTruthy()
+    expect(screen.getByText(/CE-mærkes/)).toBeTruthy()
+  })
+})

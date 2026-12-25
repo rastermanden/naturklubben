@@ -24,6 +24,7 @@ export const ADMIN_TABS = [
   { id: 'aktiviteter', label: 'Aktiviteter' },
   // Datoafstemninger: "hvornår kan vi?" til den næste tur (#288).
   { id: 'datoer', label: 'Find en dato' },
+  { id: 'shop', label: 'Shop' },
   { id: 'adgang', label: 'Adgang' },
   {
     id: 'indstillinger',
