@@ -14,10 +14,11 @@ import {
 import { PICKUP_ID_RE, ZIP_DK_RE, shippingMethodById } from './shopShipping'
 import {
   createStripeCheckoutSession,
-  isProductionConvex,
   findStripeFullRefund,
+  isProductionConvex,
   refundStripePayment,
   stripeCheckoutEnabled,
+  stripeSecretKeyKind,
   stripeWebhookEnabled,
 } from './shopStripe'
 import {
@@ -27,6 +28,7 @@ import {
   shippingLabelFor,
 } from './shopMail'
 import { shippingMethodValidator } from './tables/shop'
+import { shopClaimIsStale } from './shop'
 
 function checkoutReady(): boolean {
   return stripeCheckoutEnabled({
@@ -480,19 +482,22 @@ export const adminRecoverStaleClaim = action({
     if (!order) throw new ConvexError('SHOP_ORDER_MISSING')
 
     if (order.stripeRefundClaim) {
-      if (
-        !order.stripePaymentIntentId ||
-        !stripeWebhookEnabled({
-          secretKey: env.STRIPE_SECRET_KEY,
-          webhookSecret: env.STRIPE_WEBHOOK_SECRET,
-          cloudUrl: env.CONVEX_CLOUD_URL,
-        })
-      ) {
+      if (!shopClaimIsStale(order.stripeRefundClaim, 'refund:')) {
+        throw new ConvexError('SHOP_CLAIM_FRESH')
+      }
+      const kind = stripeSecretKeyKind(env.STRIPE_SECRET_KEY)
+      const keyOk = isProductionConvex(env.CONVEX_CLOUD_URL)
+        ? kind === 'live'
+        : kind === 'test'
+      if (!order.stripePaymentIntentId || !keyOk) {
         throw new ConvexError('SHOP_RECOVERY_REFUSED')
       }
-      let refundId: string | null
+      let lookup: {
+        state: 'full' | 'pending' | 'none'
+        refundId: string | null
+      }
       try {
-        refundId = await findStripeFullRefund({
+        lookup = await findStripeFullRefund({
           secretKey: env.STRIPE_SECRET_KEY!.trim(),
           paymentIntentId: order.stripePaymentIntentId,
           amountOre: order.amountOre,
@@ -501,10 +506,13 @@ export const adminRecoverStaleClaim = action({
       } catch {
         throw new ConvexError('SHOP_RECOVERY_REFUSED')
       }
-      if (refundId) {
+      if (lookup.state === 'pending') {
+        throw new ConvexError('SHOP_RECOVERY_REFUSED')
+      }
+      if (lookup.state === 'full' && lookup.refundId) {
         await ctx.runMutation(internal.shop.markOrderRefunded, {
           orderId: order._id,
-          stripeRefundId: refundId,
+          stripeRefundId: lookup.refundId,
         })
         return { outcome: 'refunded' }
       }
@@ -516,6 +524,9 @@ export const adminRecoverStaleClaim = action({
     }
 
     if (order.shipmondoShipmentId?.startsWith('pending:')) {
+      if (!shopClaimIsStale(order.shipmondoShipmentId, 'pending:')) {
+        throw new ConvexError('SHOP_CLAIM_FRESH')
+      }
       if (
         !shipmondoEnabled({
           apiUser: env.SHIPMONDO_API_USER,

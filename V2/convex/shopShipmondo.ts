@@ -260,9 +260,12 @@ export async function findShipmondoShipmentByReference(input: {
     if (!row || typeof row !== 'object') return false
     return (row as { reference?: unknown }).reference === input.reference
   }) as { id?: unknown; pkg_no?: unknown } | undefined
+  if (!match) return null
   const rawId =
-    match?.id !== undefined && match.id !== null ? String(match.id) : ''
-  if (!/^\d{1,20}$/.test(rawId)) return null
+    match.id !== undefined && match.id !== null ? String(match.id) : ''
+  if (!/^\d{1,20}$/.test(rawId)) {
+    throw new Error('SHIPMONDO_LOOKUP_FAILED')
+  }
   const tracking =
     typeof match?.pkg_no === 'string' && match.pkg_no.trim()
       ? match.pkg_no.trim().slice(0, 80)

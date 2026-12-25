@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAction, useMutation, useQuery } from 'convex/react'
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
@@ -21,6 +21,7 @@ const ADMIN_ERRORS: Record<string, string> = {
   SHOP_RECOVERY_REFUSED:
     'Låsen blev ikke ryddet, fordi Stripe eller Shipmondo ikke kunne tjekkes.',
   SHOP_RECOVERY_NOTHING: 'Der var ingen lås at rydde.',
+  SHOP_CLAIM_FRESH: 'Låsen er for ny til at blive ryddet.',
   STRIPE_REFUND_FAILED: 'Refunderingen fejlede.',
   SHIPMONDO_SHIPMENT_FAILED: 'Forsendelsen kunne ikke oprettes.',
 }
@@ -34,7 +35,8 @@ function adminError(error: unknown): string {
 function claimIsOld(claim: string | null | undefined): boolean {
   if (!claim) return false
   const stamp = Number(claim.split(':')[1])
-  return Number.isFinite(stamp) && Date.now() - stamp > 10 * 60 * 1000
+  if (!Number.isFinite(stamp)) return true
+  return Date.now() - stamp > 10 * 60 * 1000
 }
 
 function kronerToOre(value: string): number | null | 'invalid' {
@@ -59,6 +61,14 @@ export function ShopAdminSection() {
   const [orderMessage, setOrderMessage] = useState<string | null>(null)
   const [orderError, setOrderError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(
+      () => setTick((value) => value + 1),
+      30_000,
+    )
+    return () => window.clearInterval(timer)
+  }, [])
 
   return (
     <>

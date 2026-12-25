@@ -40,9 +40,24 @@ export async function shopBlocksDeletion(
     .query('shopOrders')
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))
     .collect()
-  return orders.some(
-    (order) => order.status === 'preordered' || order.status === 'pending',
-  )
+  const now = Date.now()
+  return orders.some((order) => {
+    if (order.status === 'preordered') return true
+    if (order.status !== 'pending') return false
+    if (order.stripeSessionId) return true
+    return now - order.createdAt < 15 * 60 * 1000
+  })
+}
+
+async function assertShopProfileOpen(
+  ctx: MutationCtx,
+  profileId: Id<'profiles'> | undefined,
+) {
+  if (!profileId) throw new ConvexError('SHOP_PROFILE_CLOSED')
+  const profile = await ctx.db.get(profileId)
+  if (!profile || profile.deletionReservedAt !== undefined) {
+    throw new ConvexError('SHOP_PROFILE_CLOSED')
+  }
 }
 
 async function anonymizeShopOrder(ctx: MutationCtx, order: Doc<'shopOrders'>) {
@@ -454,6 +469,7 @@ export const insertPendingOrder = internalMutation({
     if (!EMAIL_RE.test(args.email)) {
       throw new ConvexError('SHOP_EMAIL_INVALID')
     }
+    await assertShopProfileOpen(ctx, args.profileId)
     return await ctx.db.insert('shopOrders', {
       profileId: args.profileId,
       productSlug: args.productSlug,
@@ -491,6 +507,7 @@ export const attachStripeSession = internalMutation({
     if (!order || order.status !== 'pending') {
       throw new ConvexError('SHOP_ORDER_MISSING')
     }
+    await assertShopProfileOpen(ctx, order.profileId)
     await ctx.db.patch(args.orderId, { stripeSessionId: args.stripeSessionId })
     return null
   },
@@ -824,12 +841,6 @@ export async function clearMemberShop(
     .withIndex('by_profile', (q) => q.eq('profileId', profileId))
     .collect()
   for (const order of orders) {
-    if (
-      order.status === 'preordered' ||
-      (order.status === 'pending' && order.stripeSessionId)
-    ) {
-      continue
-    }
     if (order.status === 'pending' || order.status === 'cancelled') {
       await ctx.db.delete(order._id)
       continue
@@ -837,6 +848,32 @@ export async function clearMemberShop(
     await anonymizeShopOrder(ctx, order)
   }
 }
+
+export const cancelStalePendingOrders = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now()
+    const pending = await ctx.db
+      .query('shopOrders')
+      .withIndex('by_status', (q) => q.eq('status', 'pending'))
+      .collect()
+    let cancelled = 0
+    for (const order of pending) {
+      const age = now - order.createdAt
+      const stale =
+        age > 25 * 60 * 60 * 1000 ||
+        (!order.stripeSessionId && age > 15 * 60 * 1000)
+      if (!stale) continue
+      await ctx.db.patch(order._id, { status: 'cancelled' })
+      if (await profileIsGone(ctx, order.profileId)) {
+        const row = await ctx.db.get(order._id)
+        if (row) await anonymizeShopOrder(ctx, row)
+      }
+      cancelled += 1
+    }
+    return { cancelled }
+  },
+})
 
 export async function exportMemberShop(
   ctx: QueryCtx,

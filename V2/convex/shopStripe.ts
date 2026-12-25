@@ -230,10 +230,10 @@ export async function findStripeFullRefund(input: {
   paymentIntentId: string
   amountOre: number
   fetchImpl: typeof fetch
-}): Promise<string | null> {
+}): Promise<{ state: 'full' | 'pending' | 'none'; refundId: string | null }> {
   const qs = new URLSearchParams({
     payment_intent: input.paymentIntentId,
-    limit: '10',
+    limit: '20',
   })
   const response = await input.fetchImpl(
     `${STRIPE_API_BASE}/refunds?${qs.toString()}`,
@@ -249,12 +249,22 @@ export async function findStripeFullRefund(input: {
   if (!response.ok || !Array.isArray(data?.data)) {
     throw new Error('STRIPE_REFUND_LOOKUP_FAILED')
   }
-  const match = data.data.find(
-    (row) =>
-      typeof row.id === 'string' &&
-      row.id.startsWith('re_') &&
-      row.status === 'succeeded' &&
-      row.amount === input.amountOre,
-  )
-  return typeof match?.id === 'string' ? match.id : null
+  let succeeded = 0
+  let pending = false
+  let refundId: string | null = null
+  for (const row of data.data) {
+    if (typeof row.amount !== 'number') continue
+    if (row.status === 'pending') pending = true
+    if (row.status === 'succeeded') {
+      succeeded += row.amount
+      if (typeof row.id === 'string' && row.id.startsWith('re_')) {
+        refundId = row.id
+      }
+    }
+  }
+  if (pending) return { state: 'pending', refundId: null }
+  if (succeeded >= input.amountOre && refundId) {
+    return { state: 'full', refundId }
+  }
+  return { state: 'none', refundId: null }
 }

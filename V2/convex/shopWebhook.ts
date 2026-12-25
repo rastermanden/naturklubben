@@ -76,22 +76,21 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
       object.refunds && typeof object.refunds === 'object'
         ? (object.refunds as { data?: Array<{ id?: unknown }> })
         : null
+    const order = await ctx.runQuery(internal.shop.orderByPaymentIntent, {
+      paymentIntentId: paymentIntent,
+    })
+    if (!order) return Response.json({ ok: true, ignored: true })
     let refundId =
       typeof refunds?.data?.[0]?.id === 'string' ? refunds.data[0].id : ''
     if (!refundId.startsWith('re_')) {
-      const orderForAmount = await ctx.runQuery(
-        internal.shop.orderByPaymentIntent,
-        { paymentIntentId: paymentIntent },
-      )
-      if (!orderForAmount) return Response.json({ ok: true, ignored: true })
       try {
-        refundId =
-          (await findStripeFullRefund({
-            secretKey: env.STRIPE_SECRET_KEY!.trim(),
-            paymentIntentId: paymentIntent,
-            amountOre: orderForAmount.amountOre,
-            fetchImpl: fetch,
-          })) ?? ''
+        const lookup = await findStripeFullRefund({
+          secretKey: env.STRIPE_SECRET_KEY!.trim(),
+          paymentIntentId: paymentIntent,
+          amountOre: order.amountOre,
+          fetchImpl: fetch,
+        })
+        refundId = lookup.state === 'full' ? (lookup.refundId ?? '') : ''
       } catch {
         return new Response('Refund lookup failed', { status: 500 })
       }
@@ -99,10 +98,6 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
     if (!refundId.startsWith('re_')) {
       return Response.json({ ok: true, ignored: true })
     }
-    const order = await ctx.runQuery(internal.shop.orderByPaymentIntent, {
-      paymentIntentId: paymentIntent,
-    })
-    if (!order) return Response.json({ ok: true, ignored: true })
     await ctx.runMutation(internal.shop.markOrderRefunded, {
       orderId: order._id,
       stripeRefundId: refundId,

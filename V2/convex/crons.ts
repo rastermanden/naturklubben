@@ -73,4 +73,10 @@ crons.cron(
   internal.previewMemberAuth.cleanupVerifyAttempts,
 )
 
+crons.interval(
+  'cancel-stale-shop-orders',
+  { hours: 1 },
+  internal.shop.cancelStalePendingOrders,
+)
+
 export default crons
