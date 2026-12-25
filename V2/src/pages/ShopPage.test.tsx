@@ -77,8 +77,36 @@ describe('ShopPage', () => {
     ).toHaveProperty('disabled', true)
     expect(screen.getAllByText(/tre døgn/).length).toBeGreaterThan(0)
     expect(screen.getByText(/9 liter vand/)).toBeTruthy()
-    expect(screen.getByText(/Elektrisk materiel og radioudstyr/)).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Et hobbyprojekt i en privat klub, kun for medlemmer. Byggesæt/prototype, ikke et certificeret produkt.',
+      ),
+    ).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/CE-mærk/i)
+    for (const alt of [
+      'MeshCore-enhed i 3D-printet kabinet',
+      'Printplade set fra oversiden',
+      'Printplade set fra undersiden',
+    ]) {
+      const img = screen.getByAltText(alt) as HTMLImageElement
+      expect(img.getAttribute('src')).toMatch(/shop\/meshcore\/.+\.webp$/)
+      expect(img.getAttribute('width')).toBe('1200')
+      expect(img.getAttribute('height')).toBeTruthy()
+    }
+    expect(screen.getByText(/Visualisering af prototype/)).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'På vej' })).toBeTruthy()
     expect(screen.getByText(/Ring 112/)).toBeTruthy()
+  })
+
+  it('viser ingen CE-mærkningstekst', () => {
+    render(
+      <MemoryRouter>
+        <ShopPage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText(/CE/)).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: /CE-mærkning|produktsikkerhed/ }),
+    ).toBeNull()
   })
 })

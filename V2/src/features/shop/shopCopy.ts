@@ -8,9 +8,6 @@ export const SHOP_SOURCES = {
   siren: 'https://www.brs.dk/da/sirenen/',
   prepare:
     'https://www.brs.dk/da/borger/var-klar-nar-krisen-rammer/forbereddig/',
-  ce: 'https://erhvervsstyrelsen.dk/vejledning-roller-ce-maerkning-og-overensstemmelseserklaering',
-  sikClosed: 'https://erhvervsstyrelsen.dk/sikdk-er-lukket',
-  gpsr: 'https://erhvervsstyrelsen.dk/vejledning-forordningen-om-produktsikkerhed-i-almindelighed-gpsr',
 } as const
 
 export function formatOre(ore: number): string {
