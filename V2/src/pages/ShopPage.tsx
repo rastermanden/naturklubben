@@ -22,6 +22,7 @@ const SHOP_ERRORS: Record<string, string> = {
   NOT_A_MEMBER: 'Du skal være logget ind som medlem.',
   STRIPE_SESSION_FAILED: 'Betalingen kunne ikke startes. Prøv igen.',
   SHOP_PRODUCT_UNKNOWN: 'Produktet findes ikke.',
+  SHIPMONDO_PICKUP_FAILED: 'Pakkeshopsøgningen fejlede. Prøv igen.',
 }
 
 function shopError(error: unknown): string {

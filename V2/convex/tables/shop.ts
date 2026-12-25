@@ -86,6 +86,7 @@ export const shopTables = {
     shipmondoTrackingCode: v.optional(v.string()),
     shippedEmailSentAt: v.optional(v.number()),
     confirmationEmailSentAt: v.optional(v.number()),
+    confirmationEmailClaim: v.optional(v.string()),
     stripeRefundId: v.optional(v.string()),
     expectedDelivery: v.optional(v.string()),
     paidAt: v.optional(v.number()),

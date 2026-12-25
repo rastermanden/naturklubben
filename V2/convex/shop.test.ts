@@ -1,6 +1,6 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTestConvex, testEnv, withAuthUser } from '../test/convexTestAuth'
 import { api, internal } from './_generated/api'
 import { ConvexError } from 'convex/values'
@@ -27,9 +27,50 @@ function fakeWebhookSecret(): string {
   return ['whsec', 'x'.repeat(24)].join('_')
 }
 
+const SHOP_ENV_KEYS = [
+  'PAID_CHECKOUT_ENABLED',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'CONVEX_CLOUD_URL',
+  'SHIPMONDO_API_USER',
+  'SHIPMONDO_API_KEY',
+  'SHOP_SENDER_NAME',
+  'SHOP_SENDER_ADDRESS1',
+  'SHOP_SENDER_POSTAL_CODE',
+  'SHOP_SENDER_CITY',
+  'SHOP_SENDER_EMAIL',
+  'RESEND_API_KEY',
+  'AUTH_EMAIL_FROM',
+] as const
+
+let savedShopEnv: Record<string, string | undefined> = {}
+
 function setup() {
   return createTestConvex()
 }
+
+beforeEach(() => {
+  const env = testEnv()
+  savedShopEnv = {}
+  for (const key of SHOP_ENV_KEYS) {
+    savedShopEnv[key] = env[key]
+    delete env[key]
+  }
+  env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
+  vi.stubGlobal('fetch', async () => {
+    throw new Error('unexpected network')
+  })
+})
+
+afterEach(() => {
+  const env = testEnv()
+  for (const key of SHOP_ENV_KEYS) {
+    if (savedShopEnv[key] === undefined) delete env[key]
+    else env[key] = savedShopEnv[key]
+  }
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 type Test = ReturnType<typeof setup>
 
@@ -550,12 +591,25 @@ describe('shop claim, sletning og isolation', () => {
     const exported = await (
       await withAuthUser(t, member.userId)
     ).query(api.account.exportData, {})
-    expect(exported.shopOrders[0]?.phone).toBe('12345678')
-    expect(exported.shopOrders[0]?.address2).toBe('stuen')
-    expect(exported.shopOrders[0]?.pickupPointName).toBe('Brugsen')
-    expect(exported.shopOrders[0]?.expectedDelivery).toBe('2027')
-    expect(exported.shopOrders[0]?.paidAt).toBeTypeOf('number')
+    const exportedPaid = exported.shopOrders.find(
+      (row) => row.status === 'refunded',
+    )
+    expect(exportedPaid?.phone).toBe('12345678')
+    expect(exportedPaid?.address2).toBe('stuen')
+    expect(exportedPaid?.pickupPointName).toBe('Brugsen')
+    expect(exportedPaid?.expectedDelivery).toBe('2027')
+    expect(exportedPaid?.paidAt).toBeTypeOf('number')
 
+    await expect(
+      (await withAuthUser(t, member.userId)).mutation(
+        api.account.requestDeletion,
+        { confirmation: ACCOUNT_DELETION_CONFIRMATION },
+      ),
+    ).rejects.toBeInstanceOf(ConvexError)
+
+    await t.mutation(internal.shop.cancelPendingOrder, {
+      orderId: pendingId,
+    })
     vi.useFakeTimers()
     try {
       await (
@@ -567,8 +621,6 @@ describe('shop claim, sletning og isolation', () => {
     } finally {
       vi.useRealTimers()
     }
-    const kept = await t.run(async (ctx) => await ctx.db.get(pendingId))
-    expect(kept?.stripeSessionId).toBe('cs_test_pending')
     const refunded = await t.run(async (ctx) => await ctx.db.get(orderId))
     expect(refunded?.pickupPointId).toBeUndefined()
     expect(refunded?.address1).toBe('')
@@ -585,10 +637,6 @@ describe('shop claim, sletning og isolation', () => {
 })
 
 describe('stripe webhook', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   async function signedWebhook(t: Test, body: string): Promise<Response> {
     const secret = fakeWebhookSecret()
     const timestamp = Math.floor(Date.now() / 1000)
@@ -605,7 +653,6 @@ describe('stripe webhook', () => {
     env.STRIPE_SECRET_KEY = fakeStripeKey('test')
     env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
     env.CONVEX_CLOUD_URL = 'https://preview.convex.cloud'
-    delete env.PAID_CHECKOUT_ENABLED
 
     const t = setup()
     const member = await seedMember(t, 'medlem@example.com')
@@ -688,10 +735,6 @@ describe('stripe webhook', () => {
 })
 
 describe('checkout shipment refund actions', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it('annullerer pending hvis Stripe-sessionen fejler', async () => {
     const env = testEnv()
     env.PAID_CHECKOUT_ENABLED = 'true'
@@ -763,5 +806,127 @@ describe('checkout shipment refund actions', () => {
     expect(calls.some((call) => call.includes('api.resend.com'))).toBe(false)
     const order = await t.run(async (ctx) => await ctx.db.get(orderId))
     expect(order?.status).toBe('shipped')
+  })
+
+  it('afviser almindelige medlemmer på admin-handlinger', async () => {
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    const asMember = await withAuthUser(t, member.userId)
+    await expect(
+      asMember.action(api.shopCheckout.adminCreateShipment, { orderId }),
+    ).rejects.toBeInstanceOf(ConvexError)
+    await expect(
+      asMember.action(api.shopCheckout.adminRefund, { orderId }),
+    ).rejects.toBeInstanceOf(ConvexError)
+  })
+
+  it('refunderer en forudbestilling via adminRefund', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      expect(String(url)).toContain('/refunds')
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toMatch(
+        /^shop-refund-/,
+      )
+      return new Response(JSON.stringify({ id: 're_test_admin' }), {
+        status: 200,
+      })
+    })
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const admin = await seedMember(t, 'admin@example.com', true)
+    const orderId = await paidOrder(t, member.profileId)
+    const result = await (
+      await withAuthUser(t, admin.userId)
+    ).action(api.shopCheckout.adminRefund, { orderId })
+    expect(result.refundId).toBe('re_test_admin')
+    const order = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(order?.status).toBe('refunded')
+    expect(order?.stripeRefundId).toBe('re_test_admin')
+  })
+})
+
+describe('webhook rejection and refunds', () => {
+  async function signedWebhook(t: Test, body: string): Promise<Response> {
+    const secret = fakeWebhookSecret()
+    const timestamp = Math.floor(Date.now() / 1000)
+    const sig = await hmacSha256Hex(secret, `${timestamp}.${body}`)
+    return await t.fetch('/stripe/webhook', {
+      method: 'POST',
+      headers: { 'Stripe-Signature': `t=${timestamp},v1=${sig}` },
+      body,
+    })
+  }
+
+  it('afviser ugyldig signatur og live-hændelser på testnøgle', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    const t = setup()
+    const bad = await t.fetch('/stripe/webhook', {
+      method: 'POST',
+      headers: { 'Stripe-Signature': 't=1,v1=' + '0'.repeat(64) },
+      body: '{}',
+    })
+    expect(bad.status).toBe(400)
+    const live = await signedWebhook(
+      t,
+      JSON.stringify({
+        type: 'checkout.session.completed',
+        livemode: true,
+        data: { object: { id: 'cs_live' } },
+      }),
+    )
+    expect(live.status).toBe(400)
+  })
+
+  it('markerer kun fuld refundering og gemmer re_-id', async () => {
+    const env = testEnv()
+    env.STRIPE_SECRET_KEY = fakeStripeKey('test')
+    env.STRIPE_WEBHOOK_SECRET = fakeWebhookSecret()
+    const t = setup()
+    const member = await seedMember(t, 'medlem@example.com')
+    const orderId = await paidOrder(t, member.profileId)
+    const partial = await signedWebhook(
+      t,
+      JSON.stringify({
+        type: 'charge.refunded',
+        livemode: false,
+        data: {
+          object: {
+            id: 'ch_test_partial',
+            refunded: false,
+            payment_intent: 'pi_test_paid',
+            refunds: { data: [{ id: 're_partial' }] },
+          },
+        },
+      }),
+    )
+    expect(partial.status).toBe(200)
+    expect(
+      (await t.run(async (ctx) => await ctx.db.get(orderId)))?.status,
+    ).toBe('preordered')
+
+    const full = await signedWebhook(
+      t,
+      JSON.stringify({
+        type: 'charge.refunded',
+        livemode: false,
+        data: {
+          object: {
+            id: 'ch_test_full',
+            refunded: true,
+            payment_intent: 'pi_test_paid',
+            refunds: { data: [{ id: 're_full' }] },
+          },
+        },
+      }),
+    )
+    expect(full.status).toBe(200)
+    const order = await t.run(async (ctx) => await ctx.db.get(orderId))
+    expect(order?.status).toBe('refunded')
+    expect(order?.stripeRefundId).toBe('re_full')
   })
 })

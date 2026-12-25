@@ -44,8 +44,11 @@ export function ShopAdminSection() {
   const setShippingPrice = useMutation(api.shop.adminSetShippingPrice)
   const createShipment = useAction(api.shopCheckout.adminCreateShipment)
   const refund = useAction(api.shopCheckout.adminRefund)
+  const recover = useAction(api.shopCheckout.adminRecoverStaleClaim)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [orderMessage, setOrderMessage] = useState<string | null>(null)
+  const [orderError, setOrderError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   return (
@@ -192,6 +195,14 @@ export function ShopAdminSection() {
       </AdminSection>
 
       <AdminSection title="Ordrer" count={orders?.length}>
+        {orderMessage && (
+          <p className="text-sm text-ink-muted">{orderMessage}</p>
+        )}
+        {orderError && (
+          <p role="alert" className="text-sm text-danger">
+            {orderError}
+          </p>
+        )}
         {(orders ?? []).map((order) => (
           <div
             key={order.id}
@@ -227,14 +238,14 @@ export function ShopAdminSection() {
                       return
                     }
                     setBusyId(order.id)
-                    setError(null)
+                    setOrderError(null)
                     void createShipment({
                       orderId: order.id as Id<'shopOrders'>,
                     })
-                      .then(() => setMessage('Forsendelsen er oprettet.'))
+                      .then(() => setOrderMessage('Forsendelsen er oprettet.'))
                       .catch((caught: unknown) => {
-                        setMessage(null)
-                        setError(adminError(caught))
+                        setOrderMessage(null)
+                        setOrderError(adminError(caught))
                       })
                       .finally(() => setBusyId(null))
                   }}
@@ -250,19 +261,45 @@ export function ShopAdminSection() {
                       return
                     }
                     setBusyId(order.id)
-                    setError(null)
+                    setOrderError(null)
                     void refund({
                       orderId: order.id as Id<'shopOrders'>,
                     })
-                      .then(() => setMessage('Beløbet er refunderet.'))
+                      .then(() => setOrderMessage('Beløbet er refunderet.'))
                       .catch((caught: unknown) => {
-                        setMessage(null)
-                        setError(adminError(caught))
+                        setOrderMessage(null)
+                        setOrderError(adminError(caught))
                       })
                       .finally(() => setBusyId(null))
                   }}
                 >
                   Refundér
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === order.id}
+                  className="min-h-11 rounded-lg border border-line-strong px-4 py-2 disabled:opacity-50"
+                  onClick={() => {
+                    setBusyId(order.id)
+                    setOrderError(null)
+                    void recover({
+                      orderId: order.id as Id<'shopOrders'>,
+                    })
+                      .then((result) =>
+                        setOrderMessage(
+                          result.recovered
+                            ? 'Den gamle lås er ryddet.'
+                            : 'Der var ingen gammel lås at rydde.',
+                        ),
+                      )
+                      .catch((caught: unknown) => {
+                        setOrderMessage(null)
+                        setOrderError(adminError(caught))
+                      })
+                      .finally(() => setBusyId(null))
+                  }}
+                >
+                  Ryd gammel lås
                 </button>
               </div>
             )}

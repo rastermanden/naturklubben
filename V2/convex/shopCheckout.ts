@@ -14,6 +14,7 @@ import { PICKUP_ID_RE, ZIP_DK_RE, shippingMethodById } from './shopShipping'
 import {
   createStripeCheckoutSession,
   isProductionConvex,
+  findStripeRefundId,
   refundStripePayment,
   stripeCheckoutEnabled,
   stripeWebhookEnabled,
@@ -88,14 +89,19 @@ export const pickupPoints = action({
           'Pakkeshopsøgning åbner, når fragten er sat op. Du kan stadig vælge fragttype.',
       }
     }
-    const points = await listPickupPoints({
-      apiUser: env.SHIPMONDO_API_USER!.trim(),
-      apiKey: env.SHIPMONDO_API_KEY!.trim(),
-      carrier: args.carrier,
-      zipcode: args.zipcode,
-      fetchImpl: fetch,
-    })
-    return { enabled: true, points, message: null }
+    try {
+      const points = await listPickupPoints({
+        apiUser: env.SHIPMONDO_API_USER!.trim(),
+        apiKey: env.SHIPMONDO_API_KEY!.trim(),
+        carrier: args.carrier,
+        zipcode: args.zipcode,
+        fetchImpl: fetch,
+      })
+      return { enabled: true, points, message: null }
+    } catch (error) {
+      if (error instanceof ConvexError) throw error
+      throw new ConvexError('SHIPMONDO_PICKUP_FAILED')
+    }
   },
 })
 
@@ -246,9 +252,12 @@ export const adminCreateShipment = action({
       throw new ConvexError('SHOP_RECEIVER_EMAIL_REQUIRED')
     }
 
-    const testMode =
-      !isProductionConvex(env.CONVEX_CLOUD_URL) || args.testMode === true
-    const claim = `pending:${crypto.randomUUID()}`
+    const production = isProductionConvex(env.CONVEX_CLOUD_URL)
+    if (production && args.testMode === true) {
+      throw new ConvexError('SHOP_TESTMODE_FORBIDDEN')
+    }
+    const testMode = !production
+    const claim = `pending:${Date.now()}:${crypto.randomUUID()}`
     const claimed = await ctx.runMutation(internal.shop.claimShipment, {
       orderId: order._id,
       claim,
@@ -315,8 +324,14 @@ export const adminCreateShipment = action({
           from: env.AUTH_EMAIL_FROM,
           to: order.email,
           ...mail,
+          idempotencyKey: `shop-shipped-${order._id}`,
           fetchImpl: fetch,
         })
+        if (emailSent) {
+          await ctx.runMutation(internal.shop.markShippedEmailSent, {
+            orderId: order._id,
+          })
+        }
       } catch {
         emailSent = false
       }
@@ -355,7 +370,7 @@ export const adminRefund = action({
       throw new ConvexError('SHOP_CHECKOUT_DISABLED')
     }
 
-    const claim = `refund:${crypto.randomUUID()}`
+    const claim = `refund:${Date.now()}:${crypto.randomUUID()}`
     const claimed = await ctx.runMutation(internal.shop.claimRefund, {
       orderId: order._id,
       claim,
@@ -367,6 +382,7 @@ export const adminRefund = action({
       throw new ConvexError('SHOP_PAYMENT_MISSING')
     }
 
+    let refundId: string
     try {
       const refund = await refundStripePayment({
         secretKey: env.STRIPE_SECRET_KEY!.trim(),
@@ -374,11 +390,7 @@ export const adminRefund = action({
         idempotencyKey: `shop-refund-${order._id}`,
         fetchImpl: fetch,
       })
-      await ctx.runMutation(internal.shop.markOrderRefunded, {
-        orderId: order._id,
-        stripeRefundId: refund.refundId,
-      })
-      return { refundId: refund.refundId }
+      refundId = refund.refundId
     } catch (error) {
       await ctx.runMutation(internal.shop.releaseRefundClaim, {
         orderId: order._id,
@@ -387,17 +399,34 @@ export const adminRefund = action({
       if (error instanceof ConvexError) throw error
       throw new ConvexError('STRIPE_REFUND_FAILED')
     }
+    await ctx.runMutation(internal.shop.markOrderRefunded, {
+      orderId: order._id,
+      stripeRefundId: refundId,
+    })
+    return { refundId }
   },
 })
 
 export const sendPreorderConfirmation = internalAction({
-  args: { orderId: v.id('shopOrders') },
+  args: {
+    orderId: v.id('shopOrders'),
+    attempt: v.optional(v.number()),
+  },
   handler: async (ctx, args): Promise<{ sent: boolean }> => {
     const order = await ctx.runQuery(internal.shop.orderById, {
       orderId: args.orderId,
     })
     if (!order || order.status !== 'preordered') return { sent: false }
     if (order.confirmationEmailSentAt) return { sent: true }
+    const claim = `mail:${Date.now()}:${crypto.randomUUID()}`
+    const claimed = await ctx.runMutation(
+      internal.shop.claimConfirmationEmail,
+      {
+        orderId: order._id,
+        claim,
+      },
+    )
+    if (!claimed.send) return { sent: claimed.alreadySent }
     const mail = preorderConfirmationMail({
       fullName: order.fullName,
       productName: order.productName,
@@ -406,18 +435,77 @@ export const sendPreorderConfirmation = internalAction({
       shippingLabel: shippingLabelFor(order.shippingMethod),
       pickupPointName: order.pickupPointName ?? null,
     })
-    const sent = await sendShopMail({
-      apiKey: env.RESEND_API_KEY,
-      from: env.AUTH_EMAIL_FROM,
-      to: order.email,
-      ...mail,
-      fetchImpl: fetch,
-    })
+    let sent = false
+    try {
+      sent = await sendShopMail({
+        apiKey: env.RESEND_API_KEY,
+        from: env.AUTH_EMAIL_FROM,
+        to: order.email,
+        ...mail,
+        idempotencyKey: `shop-confirm-${order._id}`,
+        fetchImpl: fetch,
+      })
+    } catch {
+      sent = false
+    }
     if (sent) {
       await ctx.runMutation(internal.shop.markConfirmationEmailSent, {
         orderId: order._id,
+        claim,
       })
+      return { sent: true }
     }
-    return { sent }
+    await ctx.runMutation(internal.shop.releaseConfirmationEmailClaim, {
+      orderId: order._id,
+      claim,
+    })
+    const attempt = args.attempt ?? 0
+    if (attempt < 3) {
+      await ctx.scheduler.runAfter(
+        60_000,
+        internal.shopCheckout.sendPreorderConfirmation,
+        { orderId: order._id, attempt: attempt + 1 },
+      )
+    }
+    return { sent: false }
+  },
+})
+
+export const adminRecoverStaleClaim = action({
+  args: { orderId: v.id('shopOrders') },
+  handler: async (
+    ctx,
+    args,
+  ): Promise<{ recovered: boolean; status: string }> => {
+    const order = await ctx.runQuery(internal.shop.orderForAdmin, {
+      orderId: args.orderId,
+    })
+    if (!order) throw new ConvexError('SHOP_ORDER_MISSING')
+    if (
+      order.stripeRefundClaim &&
+      order.stripePaymentIntentId &&
+      stripeWebhookEnabled({
+        secretKey: env.STRIPE_SECRET_KEY,
+        webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        cloudUrl: env.CONVEX_CLOUD_URL,
+      })
+    ) {
+      const refundId = await findStripeRefundId({
+        secretKey: env.STRIPE_SECRET_KEY!.trim(),
+        paymentIntentId: order.stripePaymentIntentId,
+        fetchImpl: fetch,
+      })
+      if (refundId) {
+        await ctx.runMutation(internal.shop.markOrderRefunded, {
+          orderId: order._id,
+          stripeRefundId: refundId,
+        })
+        return { recovered: true, status: 'refunded' }
+      }
+    }
+    const released = await ctx.runMutation(internal.shop.releaseStaleClaims, {
+      orderId: order._id,
+    })
+    return { recovered: released, status: order.status }
   },
 })

@@ -63,17 +63,27 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
   }
 
   if (event.type === 'charge.refunded') {
+    if (object?.refunded !== true) {
+      return Response.json({ ok: true, ignored: true })
+    }
     const paymentIntent =
       typeof object?.payment_intent === 'string' ? object.payment_intent : ''
     if (!paymentIntent) {
+      return Response.json({ ok: true, ignored: true })
+    }
+    const refunds =
+      object.refunds && typeof object.refunds === 'object'
+        ? (object.refunds as { data?: Array<{ id?: unknown }> })
+        : null
+    const refundId =
+      typeof refunds?.data?.[0]?.id === 'string' ? refunds.data[0].id : ''
+    if (!refundId.startsWith('re_')) {
       return Response.json({ ok: true, ignored: true })
     }
     const order = await ctx.runQuery(internal.shop.orderByPaymentIntent, {
       paymentIntentId: paymentIntent,
     })
     if (!order) return Response.json({ ok: true, ignored: true })
-    const refundId =
-      typeof object?.id === 'string' ? object.id : `refund-${paymentIntent}`
     await ctx.runMutation(internal.shop.markOrderRefunded, {
       orderId: order._id,
       stripeRefundId: refundId,
@@ -126,10 +136,6 @@ export const stripeWebhook = httpAction(async (ctx, req) => {
         : undefined,
     amountOre,
     currency: 'dkk',
-  })
-
-  await ctx.runAction(internal.shopCheckout.sendPreorderConfirmation, {
-    orderId: result.orderId,
   })
 
   return Response.json({ ok: true, duplicate: result.duplicate })

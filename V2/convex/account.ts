@@ -5,7 +5,7 @@ import { ConvexError, v } from 'convex/values'
 import { currentUserId, requireProfile } from './authz'
 import { removePhotoFromAlbum, photoFileUrl, videoFileUrl } from './gallery'
 import { audioFileUrl } from './audio'
-import { clearMemberShop, exportMemberShop } from './shop'
+import { clearMemberShop, exportMemberShop, shopBlocksDeletion } from './shop'
 import type { Doc, Id } from './_generated/dataModel'
 
 /**
@@ -271,11 +271,7 @@ export const requestDeletion = mutation({
       throw new ConvexError('LAST_ADMIN')
     }
 
-    const openPreorder = await ctx.db
-      .query('shopOrders')
-      .withIndex('by_profile', (q) => q.eq('profileId', profile._id))
-      .collect()
-    if (openPreorder.some((order) => order.status === 'preordered')) {
+    if (await shopBlocksDeletion(ctx, profile._id)) {
       throw new ConvexError('SHOP_OPEN_PREORDER')
     }
 
@@ -343,6 +339,11 @@ async function deleteAccount(ctx: MutationCtx, profileId: Id<'profiles'>) {
   const now = Date.now()
   // Tjekket køres igen ved hver kørsel: en reservation kan være blevet
   // gennemført, mens en anden admin nåede at slette sig selv.
+  if (await shopBlocksDeletion(ctx, profileId)) {
+    await ctx.db.patch(profileId, { deletionReservedAt: undefined })
+    return { deleted: false, reason: 'shop_open' as const }
+  }
+
   if (profile.isAdmin && !(await anotherAdminExists(ctx, profileId, now))) {
     await ctx.db.patch(profileId, { deletionReservedAt: undefined })
     return { deleted: false, reason: 'last_admin' as const }

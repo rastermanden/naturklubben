@@ -126,11 +126,9 @@ export default function DataPolicyPage() {
             leveringsadresse, pakkeshop, fragttype og betalingsstatus, så pakken
             kan sendes. Stripe behandler selve betalingen. Shipmondo bruges, når
             pakken sendes. Ved kontosletning slettes din interesse. En åben
-            forudbestilling skal sendes eller refunderes, før kontoen kan
+            betaling eller forudbestilling skal afklares, før kontoen kan
             slettes. Når pakken er sendt eller beløbet er refunderet, bliver
-            ordren stående uden navn, e-mail, telefon, adresse og pakkeshop. En
-            ubetalt ordre med en åben Stripe-session bliver stående, indtil
-            betalingen er afklaret.
+            ordren stående uden navn, e-mail, telefon, adresse og pakkeshop.
           </p>
         </section>
 

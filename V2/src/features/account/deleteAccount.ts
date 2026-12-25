@@ -65,7 +65,7 @@ export function accountDeletionErrorMessage(error: unknown): string {
     case 'last_admin':
       return 'Du er klubbens sidste administrator. Udpeg en ny administrator, før du sletter kontoen.'
     case 'open_preorder':
-      return 'Du har en åben forudbestilling. Den skal sendes eller refunderes, før kontoen kan slettes.'
+      return 'Du har en åben betaling eller forudbestilling. Den skal afklares, før kontoen kan slettes.'
     case 'not_a_member':
       return 'Du er ikke logget ind som medlem. Log ind igen og prøv en gang til.'
     default:

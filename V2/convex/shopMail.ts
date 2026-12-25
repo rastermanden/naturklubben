@@ -95,6 +95,7 @@ export async function sendShopMail(input: {
   subject: string
   text: string
   html: string
+  idempotencyKey?: string
   fetchImpl: typeof fetch
 }): Promise<boolean> {
   const apiKey = input.apiKey?.trim()
@@ -106,6 +107,7 @@ export async function sendShopMail(input: {
     subject: input.subject,
     text: input.text,
     html: input.html,
+    idempotencyKey: input.idempotencyKey,
     fetchImpl: input.fetchImpl,
   })
   return result.accepted

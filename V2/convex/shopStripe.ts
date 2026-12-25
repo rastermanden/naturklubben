@@ -224,3 +224,27 @@ export async function refundStripePayment(input: {
   }
   return { refundId: data.id }
 }
+
+export async function findStripeRefundId(input: {
+  secretKey: string
+  paymentIntentId: string
+  fetchImpl: typeof fetch
+}): Promise<string | null> {
+  const qs = new URLSearchParams({
+    payment_intent: input.paymentIntentId,
+    limit: '1',
+  })
+  const response = await input.fetchImpl(
+    `${STRIPE_API_BASE}/refunds?${qs.toString()}`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${input.secretKey.trim()}` },
+      signal: AbortSignal.timeout(STRIPE_TIMEOUT_MS),
+    },
+  )
+  const data = (await response.json().catch(() => null)) as {
+    data?: Array<{ id?: unknown }>
+  } | null
+  const id = data?.data?.[0]?.id
+  return response.ok && typeof id === 'string' ? id : null
+}
