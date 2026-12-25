@@ -31,6 +31,66 @@ function shopError(error: unknown): string {
   return 'Noget gik galt. Prøv igen.'
 }
 
+const MESHCORE_IMAGES = [
+  {
+    src: 'shop/meshcore/meshcore-kabinet.webp',
+    alt: 'MeshCore-enhed i 3D-printet kabinet',
+    width: 1200,
+    height: 866,
+  },
+  {
+    src: 'shop/meshcore/meshcore-print-top.webp',
+    alt: 'Printplade set fra oversiden',
+    width: 1200,
+    height: 900,
+  },
+  {
+    src: 'shop/meshcore/meshcore-print-bund.webp',
+    alt: 'Printplade set fra undersiden',
+    width: 1200,
+    height: 900,
+  },
+] as const
+
+/** Billeder af MeshCore-prototypen. Kun MeshCore-produktet har billeder. */
+function MeshCoreGallery() {
+  const [main, ...rest] = MESHCORE_IMAGES
+  const base = import.meta.env.BASE_URL
+  return (
+    <figure
+      className="flex flex-col gap-2"
+      aria-label="Billeder af MeshCore-prototypen"
+    >
+      <img
+        src={`${base}${main.src}`}
+        alt={main.alt}
+        width={main.width}
+        height={main.height}
+        decoding="async"
+        className="aspect-[1200/866] h-auto w-full rounded-lg border border-line-soft object-cover"
+      />
+      <div className="grid grid-cols-2 gap-2">
+        {rest.map((image) => (
+          <img
+            key={image.src}
+            src={`${base}${image.src}`}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            loading="lazy"
+            decoding="async"
+            className="aspect-[4/3] h-auto w-full rounded-lg border border-line-soft object-cover"
+          />
+        ))}
+      </div>
+      <figcaption className="text-sm text-ink-muted">
+        Visualisering af prototype. Billederne er renders af kabinettet og
+        printpladen.
+      </figcaption>
+    </figure>
+  )
+}
+
 export default function ShopPage() {
   const catalog = useQuery(api.shop.catalog, {})
   const checkout = useQuery(api.shopCheckout.checkoutStatus, {})
@@ -143,25 +203,17 @@ export default function ShopPage() {
 
       {product && (
         <article className="flex flex-col gap-4 rounded-xl border border-line-soft bg-surface p-4 sm:p-6">
-          <div className="flex items-start gap-3">
-            <img
-              src={`${import.meta.env.BASE_URL}favicon.svg`}
-              alt=""
-              width={48}
-              height={48}
-            />
-            <div>
-              {product.badge && (
-                <p className="text-sm font-medium text-accent">
-                  {product.badge}
-                </p>
-              )}
-              <h2 className="text-xl font-semibold text-ink-body">
-                {product.name}
-              </h2>
-              <p className="text-ink-muted">{product.summary}</p>
-            </div>
+          <div>
+            {product.badge && (
+              <p className="text-sm font-medium text-accent">{product.badge}</p>
+            )}
+            <h2 className="text-xl font-semibold text-ink-body">
+              {product.name}
+            </h2>
+            <p className="text-ink-muted">{product.summary}</p>
           </div>
+
+          {product.slug === 'meshcore-node-2027' && <MeshCoreGallery />}
 
           <ul className="list-disc space-y-1 pl-5 text-ink-body">
             {product.facts.map((fact) => (
@@ -457,33 +509,11 @@ export default function ShopPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold text-ink-body">
-          Sikker brug af elektronik
+          Et hobbyprojekt i klubben
         </h2>
         <p className="text-ink-body">
-          Sikkerhedsstyrelsen blev en del af Erhvervsstyrelsen den 1. januar
-          2026. sik.dk lukkede den 18. december 2026. Vejledningen ligger nu hos
-          Erhvervsstyrelsen.
-        </p>
-        <p className="text-ink-body">
-          Elektrisk materiel og radioudstyr skal CE-mærkes, før det må sælges i
-          EØS. CE-mærket er fabrikantens egen erklæring. Det er ikke en
-          myndighedsgodkendelse. Produktet skal have brugsanvisning og
-          sikkerhedsoplysninger på dansk, når det er nødvendigt for sikker brug.
-        </p>
-        <p className="text-ink-body">
-          Læs mere om{' '}
-          <a className="underline" href={SHOP_SOURCES.ce}>
-            CE-mærkning
-          </a>
-          ,{' '}
-          <a className="underline" href={SHOP_SOURCES.gpsr}>
-            produktsikkerhed
-          </a>{' '}
-          og at{' '}
-          <a className="underline" href={SHOP_SOURCES.sikClosed}>
-            sik.dk er lukket
-          </a>
-          .
+          Et hobbyprojekt i en privat klub, kun for medlemmer.
+          Byggesæt/prototype, ikke et certificeret produkt.
         </p>
       </section>
     </main>
