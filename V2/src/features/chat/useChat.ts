@@ -5,7 +5,6 @@ import type { Id } from '../../../convex/_generated/dataModel'
 import { api } from '../../../convex/_generated/api'
 import { newClientId, useChatQueue } from './useChatQueue'
 import { errorText, isRetryableSendError } from './offlineQueue'
-import { CHAT_MEDIA_OFFLINE } from './chatMedia'
 import type { QueuedDraft } from './offlineQueue'
 import {
   historyCacheKey,
@@ -286,12 +285,7 @@ export function useMessages(room: ChatRoom, profileId: Id<'profiles'>) {
       setSendError(null)
       const offline =
         typeof navigator !== 'undefined' && navigator.onLine === false
-      const hasAttachments = (input.attachments?.length ?? 0) > 0
       if (offline) {
-        if (hasAttachments) {
-          setSendError(CHAT_MEDIA_OFFLINE)
-          throw new Error(CHAT_MEDIA_OFFLINE)
-        }
         await queue.enqueue(queuedDraft(input))
         return { messageId: null, inserted: false }
       }

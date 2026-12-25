@@ -85,6 +85,7 @@ export const PERSONAL_TABLES = [
   'pollVotes',
   'chatPresence',
   'chatReads',
+  'chatUploads',
   'gameScores',
   'badgeNominationApprovals',
   'pushSubscriptions',
@@ -990,6 +991,12 @@ async function exportMessages(ctx: QueryCtx, profileId: Id<'profiles'>) {
       writtenAt: message.writtenAt ?? null,
       replyToMessageId: message.replyToId ?? null,
       deletedAt: message.deletedAt ?? null,
+      attachments: (message.attachments ?? []).map((attachment) => ({
+        kind: attachment.kind,
+        mimeType: attachment.mimeType,
+        width: attachment.width ?? null,
+        height: attachment.height ?? null,
+      })),
     }))
 }
 

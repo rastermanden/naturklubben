@@ -6,6 +6,7 @@ import type { Doc, Id } from './_generated/dataModel'
 import { requireWritableProfile } from './authz'
 import { chatAttachmentKind, chatRooms } from './tables/chat'
 import { MAX_FILE_SIZE, MAX_VIDEO_BYTES, normalizeVideoMime } from './gallery'
+import { deleteStorageIfUnclaimed, isStorageClaimed } from './storageOwnership'
 
 /**
  * Chatvedhæftninger: upload-URL, registrering, validering og oprydning.
@@ -76,90 +77,17 @@ export function previewOfChatAttachments(
   return '📷 Billede og video'
 }
 
-export function previewOfChatContent(
-  content: string,
-  attachments: ReadonlyArray<{ kind: ChatAttachmentKind }> | undefined,
-): string {
-  const trimmed = content.trim()
-  if (trimmed.length > 0) return content
-  return previewOfChatAttachments(attachments)
-}
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+])
 
-async function storageOwnedOutsideChat(
-  ctx: MutationCtx,
-  storageId: Id<'_storage'>,
-): Promise<boolean> {
-  const byPhoto = await ctx.db
-    .query('photos')
-    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-    .first()
-  if (byPhoto !== null) return true
-  const byOptimized = await ctx.db
-    .query('photos')
-    .withIndex('by_optimized_storage_id', (q) =>
-      q.eq('optimizedStorageId', storageId),
-    )
-    .first()
-  if (byOptimized !== null) return true
-  const byThumb = await ctx.db
-    .query('photos')
-    .withIndex('by_thumbnail_storage_id', (q) =>
-      q.eq('thumbnailStorageId', storageId),
-    )
-    .first()
-  if (byThumb !== null) return true
-  const byAudio = await ctx.db
-    .query('audioClips')
-    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-    .first()
-  if (byAudio !== null) return true
-  const byAvatar = await ctx.db
-    .query('profiles')
-    .withIndex('by_avatar_storage_id', (q) =>
-      q.eq('avatarStorageId', storageId),
-    )
-    .first()
-  if (byAvatar !== null) return true
-  const byBadgeImage = await ctx.db
-    .query('badges')
-    .withIndex('by_image_storage_id', (q) => q.eq('imageStorageId', storageId))
-    .first()
-  if (byBadgeImage !== null) return true
-  const byBadgePrint = await ctx.db
-    .query('badges')
-    .withIndex('by_print_storage_id', (q) => q.eq('printStorageId', storageId))
-    .first()
-  return byBadgePrint !== null
-}
-
-export async function isChatStorageOwned(
-  ctx: MutationCtx | QueryCtx,
-  storageId: Id<'_storage'>,
-): Promise<boolean> {
-  const byStorage = await ctx.db
-    .query('chatUploads')
-    .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
-    .first()
-  if (byStorage !== null) return true
-  const byThumb = await ctx.db
-    .query('chatUploads')
-    .withIndex('by_thumbnail_storage_id', (q) =>
-      q.eq('thumbnailStorageId', storageId),
-    )
-    .first()
-  return byThumb !== null
-}
-
-async function deleteStorageIfPresent(
-  ctx: MutationCtx,
-  storageId: Id<'_storage'> | undefined,
-) {
-  if (storageId === undefined) return
-  const meta = await ctx.db.system.get(storageId)
-  if (meta !== null) {
-    await ctx.storage.delete(storageId)
-  }
-}
+const MAX_DIMENSION = 16384
 
 async function deleteUnownedChatFiles(
   ctx: MutationCtx,
@@ -169,16 +97,22 @@ async function deleteUnownedChatFiles(
   for (const id of ids) {
     if (id === undefined || seen.has(id)) continue
     seen.add(id)
-    if (await isChatStorageOwned(ctx, id)) continue
-    if (await storageOwnedOutsideChat(ctx, id)) continue
-    await deleteStorageIfPresent(ctx, id)
+    await deleteStorageIfUnclaimed(ctx, id)
   }
 }
 
 function imageMime(contentType: string | undefined): string | null {
   if (!contentType) return null
   const base = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
-  return base.startsWith('image/') ? base : null
+  return ALLOWED_IMAGE_MIME_TYPES.has(base) ? base : null
+}
+
+function normalizedDimension(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined
+  if (!Number.isInteger(value) || value < 1 || value > MAX_DIMENSION) {
+    return undefined
+  }
+  return value
 }
 
 async function validateThumbnail(
@@ -239,16 +173,19 @@ export const registerUpload = mutation({
         existing.messageId === undefined &&
         existing.room === args.room
       ) {
+        if (
+          args.thumbnailStorageId !== undefined &&
+          args.thumbnailStorageId !== existing.thumbnailStorageId
+        ) {
+          await deleteUnownedChatFiles(ctx, [args.thumbnailStorageId])
+        }
         return { ok: true, storageId: existing.storageId }
       }
       await deleteUnownedChatFiles(ctx, [args.thumbnailStorageId])
       return { ok: false, error: 'CHAT_UPLOAD_ALREADY_USED' }
     }
 
-    if (
-      (await isChatStorageOwned(ctx, args.storageId)) ||
-      (await storageOwnedOutsideChat(ctx, args.storageId))
-    ) {
+    if (await isStorageClaimed(ctx, args.storageId)) {
       await deleteUnownedChatFiles(ctx, [args.thumbnailStorageId])
       return { ok: false, error: 'CHAT_UPLOAD_ALREADY_USED' }
     }
@@ -256,8 +193,7 @@ export const registerUpload = mutation({
     if (
       args.thumbnailStorageId !== undefined &&
       (args.thumbnailStorageId === args.storageId ||
-        (await isChatStorageOwned(ctx, args.thumbnailStorageId)) ||
-        (await storageOwnedOutsideChat(ctx, args.thumbnailStorageId)))
+        (await isStorageClaimed(ctx, args.thumbnailStorageId)))
     ) {
       await deleteUnownedChatFiles(ctx, [args.storageId])
       return { ok: false, error: 'CHAT_THUMBNAIL_INVALID' }
@@ -336,8 +272,8 @@ export const registerUpload = mutation({
       room: args.room,
       kind,
       mimeType,
-      width: args.width,
-      height: args.height,
+      width: normalizedDimension(args.width),
+      height: normalizedDimension(args.height),
       createdAt: Date.now(),
     })
 
@@ -470,14 +406,25 @@ export async function deleteMessageAttachments(
     .withIndex('by_message', (q) => q.eq('messageId', message._id))
     .collect()
   for (const upload of uploads) {
-    await deleteStorageIfPresent(ctx, upload.storageId)
-    await deleteStorageIfPresent(ctx, upload.thumbnailStorageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, upload.storageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, upload.thumbnailStorageId)
     await ctx.db.delete(upload._id)
   }
 
   for (const attachment of message.attachments ?? []) {
-    await deleteStorageIfPresent(ctx, attachment.storageId)
-    await deleteStorageIfPresent(ctx, attachment.thumbnailStorageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, attachment.storageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, attachment.thumbnailStorageId)
+  }
+}
+
+async function deleteStorageIfUnclaimedAfterRow(
+  ctx: MutationCtx,
+  storageId: Id<'_storage'> | undefined,
+) {
+  if (storageId === undefined) return
+  const meta = await ctx.db.system.get(storageId)
+  if (meta !== null) {
+    await ctx.storage.delete(storageId)
   }
 }
 
@@ -493,11 +440,21 @@ export async function clearMemberChatMedia(
     if (upload.messageId !== undefined) {
       const message = await ctx.db.get(upload.messageId)
       if (message !== null) {
-        await ctx.db.patch(message._id, { attachments: [] })
+        const mediaOnly = message.content.trim().length === 0
+        await ctx.db.patch(message._id, {
+          attachments: [],
+          ...(mediaOnly && message.deletedAt === undefined
+            ? {
+                content: '',
+                mentions: [],
+                deletedAt: Date.now(),
+              }
+            : {}),
+        })
       }
     }
-    await deleteStorageIfPresent(ctx, upload.storageId)
-    await deleteStorageIfPresent(ctx, upload.thumbnailStorageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, upload.storageId)
+    await deleteStorageIfUnclaimedAfterRow(ctx, upload.thumbnailStorageId)
     await ctx.db.delete(upload._id)
   }
 }
@@ -511,14 +468,15 @@ export const cleanupOrphanUploads = internalMutation({
     const cutoff = Date.now() - CHAT_UPLOAD_ORPHAN_MS
     const stale = await ctx.db
       .query('chatUploads')
-      .withIndex('by_created_at', (q) => q.lt('createdAt', cutoff))
+      .withIndex('by_message_and_created_at', (q) =>
+        q.eq('messageId', undefined).lt('createdAt', cutoff),
+      )
       .take(ORPHAN_BATCH)
 
     let deleted = 0
     for (const upload of stale) {
-      if (upload.messageId !== undefined) continue
-      await deleteStorageIfPresent(ctx, upload.storageId)
-      await deleteStorageIfPresent(ctx, upload.thumbnailStorageId)
+      await deleteStorageIfUnclaimedAfterRow(ctx, upload.storageId)
+      await deleteStorageIfUnclaimedAfterRow(ctx, upload.thumbnailStorageId)
       await ctx.db.delete(upload._id)
       deleted += 1
     }

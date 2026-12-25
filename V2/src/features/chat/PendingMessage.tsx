@@ -3,7 +3,7 @@ import { readableTextColor } from './constants'
 import { formatRelativeTime } from './formatRelativeTime'
 import type { QueuedMessage, QueuedMessageStatus } from './offlineQueue'
 import type { ChatViewer, MessageView } from './types'
-import { chatAttachmentPreview } from './chatMedia'
+import { chatAttachmentPreview, chatMediaErrorMessage } from './chatMedia'
 
 const QUEUED_STATUS_TEXT: Record<QueuedMessageStatus, string> = {
   queued: 'Sendes, når du er online',
@@ -76,7 +76,10 @@ export function PendingMessage({
             className="font-semibold"
             title={
               entry.status === 'failed'
-                ? (entry.lastError ?? undefined)
+                ? chatMediaErrorMessage(
+                    entry.lastError,
+                    'Beskeden kunne ikke sendes. Prøv igen.',
+                  )
                 : undefined
             }
           >
@@ -88,7 +91,11 @@ export function PendingMessage({
             <p className="text-xs font-semibold">
               Svarer {replyTo.authorName ?? 'Tidligere medlem'}
             </p>
-            <p className="line-clamp-2 opacity-80">{replyTo.content}</p>
+            <p className="line-clamp-2 opacity-80">
+              {replyTo.content.trim() ||
+                chatAttachmentPreview(replyTo.attachments) ||
+                'Den oprindelige besked er ikke tilgængelig.'}
+            </p>
           </blockquote>
         )}
         <p className="whitespace-pre-wrap break-words">{previewText}</p>

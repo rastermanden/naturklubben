@@ -14,6 +14,8 @@ function aspectRatio(attachment: MessageAttachmentView): string {
   if (
     attachment.width !== null &&
     attachment.height !== null &&
+    Number.isFinite(attachment.width) &&
+    Number.isFinite(attachment.height) &&
     attachment.width > 0 &&
     attachment.height > 0
   ) {
@@ -59,7 +61,7 @@ export function MessageAttachments({
                     preload="metadata"
                     width={attachment.width ?? undefined}
                     height={attachment.height ?? undefined}
-                    className="max-h-64 w-full rounded-lg bg-black"
+                    className="max-h-96 w-full rounded-lg bg-black"
                     style={{ aspectRatio: ratio }}
                   />
                 ) : (
@@ -79,7 +81,7 @@ export function MessageAttachments({
                   type="button"
                   onClick={() => setOpenIndex(index)}
                   aria-label="Åbn billede"
-                  className="block w-full overflow-hidden rounded-lg"
+                  className="block max-h-96 w-full overflow-hidden rounded-lg"
                   style={{ aspectRatio: ratio }}
                 >
                   <img

@@ -24,6 +24,27 @@ export const CHAT_MEDIA_OFFLINE =
 
 export type ChatMediaKind = 'image' | 'video'
 
+const ALLOWED_CHAT_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+])
+
+const ALLOWED_CHAT_IMAGE_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.heic',
+  '.heif',
+  '.avif',
+])
+
 export interface PreparedChatMedia {
   kind: ChatMediaKind
   blob: Blob
@@ -32,6 +53,27 @@ export interface PreparedChatMedia {
   width: number
   height: number
   previewUrl: string
+  audioDropped: boolean
+}
+
+export interface PrepareChatMediaOptions {
+  signal?: AbortSignal
+  onProgress?: (progress: {
+    phase: 'preparing' | 'compressing' | 'paused'
+    progress: number | null
+  }) => void
+}
+
+function fileExtension(name: string): string {
+  const trimmed = name.trim().toLowerCase()
+  const dot = trimmed.lastIndexOf('.')
+  return dot >= 0 ? trimmed.slice(dot) : ''
+}
+
+export function isAllowedChatImage(file: Pick<File, 'name' | 'type'>): boolean {
+  const mime = file.type.split(';', 1)[0]?.trim().toLowerCase() ?? ''
+  if (mime !== '') return ALLOWED_CHAT_IMAGE_MIMES.has(mime)
+  return ALLOWED_CHAT_IMAGE_EXTENSIONS.has(fileExtension(file.name))
 }
 
 export function chatAttachmentPreview(
@@ -58,13 +100,20 @@ export function validateChatFiles(
   }
   for (const file of files) {
     if (isOversizeGalleryVideo(file)) continue
+    const detected = detectGalleryMediaKind(file)
+    if (detected?.kind === 'image' && !isAllowedChatImage(file)) {
+      return `${file.name} kan ikke sendes. Brug jpeg, png, webp, gif, heic eller avif.`
+    }
     const error = validateGalleryFile(file)
     if (error !== null) return error
   }
   return null
 }
 
-export async function prepareChatMedia(file: File): Promise<PreparedChatMedia> {
+export async function prepareChatMedia(
+  file: File,
+  options?: PrepareChatMediaOptions,
+): Promise<PreparedChatMedia> {
   const detected = detectGalleryMediaKind(file)
   if (detected === null) {
     throw new Error(
@@ -74,11 +123,16 @@ export async function prepareChatMedia(file: File): Promise<PreparedChatMedia> {
 
   if (detected.kind === 'video') {
     let videoFile = file
+    let audioDropped = false
     if (isOversizeGalleryVideo(file) || file.size > MAX_VIDEO_BYTES) {
       try {
         const { compressVideoFile } = await loadVideoCompressor()
-        const compressed = await compressVideoFile(file)
+        const compressed = await compressVideoFile(file, {
+          signal: options?.signal,
+          onProgress: options?.onProgress,
+        })
         videoFile = compressed.file
+        audioDropped = !compressed.audioIncluded
       } catch (caught) {
         if (isVideoCompressionError(caught)) throw caught
         throw new Error(
@@ -98,27 +152,50 @@ export async function prepareChatMedia(file: File): Promise<PreparedChatMedia> {
       mimeType:
         detectGalleryMediaKind(videoFile)?.mimeType ?? detected.mimeType,
       thumbnail: thumb?.blob ?? null,
-      width: thumb?.width ?? 0,
-      height: thumb?.height ?? 0,
+      width: finiteDimension(thumb?.width),
+      height: finiteDimension(thumb?.height),
       previewUrl: URL.createObjectURL(thumb?.blob ?? videoFile),
+      audioDropped,
     }
+  }
+
+  if (!isAllowedChatImage(file) && file.type.trim() !== '') {
+    throw new Error(
+      `${file.name} kan ikke sendes. Brug jpeg, png, webp, gif, heic eller avif.`,
+    )
   }
 
   const imageSource =
     file.type.trim() !== ''
       ? file
       : new Blob([file], { type: detected.mimeType })
-  const display = await resizePhotoFile(imageSource, PHOTO_MAX_EDGE)
-  const thumb = await resizePhotoFile(imageSource, THUMB_MAX_EDGE)
-  return {
-    kind: 'image',
-    blob: display.blob,
-    mimeType: display.blob.type || 'image/jpeg',
-    thumbnail: thumb.blob,
-    width: display.width,
-    height: display.height,
-    previewUrl: URL.createObjectURL(thumb.blob),
+  try {
+    const display = await resizePhotoFile(imageSource, PHOTO_MAX_EDGE)
+    const thumb = await resizePhotoFile(imageSource, THUMB_MAX_EDGE)
+    return {
+      kind: 'image',
+      blob: display.blob,
+      mimeType: display.blob.type || 'image/jpeg',
+      thumbnail: thumb.blob,
+      width: finiteDimension(display.width),
+      height: finiteDimension(display.height),
+      previewUrl: URL.createObjectURL(thumb.blob),
+      audioDropped: false,
+    }
+  } catch (caught) {
+    throw new Error(
+      chatMediaErrorMessage(
+        caught,
+        `${file.name} kunne ikke læses. Prøv et jpeg- eller png-billede.`,
+      ),
+    )
   }
+}
+
+function finiteDimension(value: number | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.round(value)
+    : 0
 }
 
 export function chatMediaErrorMessage(
@@ -162,8 +239,34 @@ export function chatMediaErrorMessage(
       return 'Kun administratorer kan skrive i admin-chatten.'
     case 'NOT_A_MEMBER':
       return 'Du skal være logget ind som medlem.'
+    case 'PHOTO_NOT_AN_IMAGE':
+      return 'Filen er ikke et billede, som telefonen kan læse. Prøv jpeg eller png.'
+    case 'PHOTO_TOO_LARGE':
+      return 'Billedet er for stort. Maksimum er 15 MB.'
+    case 'PHOTO_ENCODE':
+    case 'PHOTO_DIMENSIONS':
+      return 'Billedet kunne ikke skaleres. Prøv et andet billede.'
+    case 'CHAT_ATTACHMENT_DUPLICATE':
+      return 'Den samme fil kan ikke sendes to gange i én besked.'
+    case 'CHAT_ATTACHMENT_ACTION_FORBIDDEN':
+      return 'Handlingsbeskeder kan ikke have billeder eller video.'
+    case 'MESSAGE_SEND_INVALID_CONTENT':
+      return 'Beskeden kunne ikke sendes. Skriv tekst eller vedhæft en fil.'
     default:
-      if (error instanceof Error && error.message.trim()) return error.message
+      if (typeof code === 'string' && /failed to fetch|network/i.test(code)) {
+        return 'Forbindelsen fejlede. Prøv igen.'
+      }
+      if (
+        error instanceof Error &&
+        error.message.trim() &&
+        !/^[A-Z0-9_]+$/.test(error.message) &&
+        !/failed to fetch/i.test(error.message)
+      ) {
+        return error.message
+      }
+      if (error instanceof Error && /failed to fetch/i.test(error.message)) {
+        return 'Forbindelsen fejlede. Prøv igen.'
+      }
       return fallback
   }
 }

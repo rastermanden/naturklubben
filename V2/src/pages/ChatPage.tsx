@@ -45,6 +45,7 @@ import {
   CHAT_MEDIA_OFFLINE,
   GALLERY_ACCEPT,
   MAX_CHAT_ATTACHMENTS,
+  chatAttachmentPreview,
   chatMediaErrorMessage,
   postChatFile,
   prepareChatMedia,
@@ -90,7 +91,7 @@ function ChatPage({ room = 'general' }: ChatPageProps) {
     )
   }
 
-  return <ChatRoomView room={room} viewer={viewer} />
+  return <ChatRoomView key={room} room={room} viewer={viewer} />
 }
 
 function ChatRoomView({
@@ -111,10 +112,30 @@ function ChatRoomView({
   const registerUpload = useMutation(api.chatMedia.registerUpload)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
+  const videoCameraInputRef = useRef<HTMLInputElement>(null)
+  const compressAbortRef = useRef<AbortController | null>(null)
+  const pendingFilesRef = useRef<
+    {
+      id: string
+      file: File
+      previewUrl: string
+      kind: 'image' | 'video'
+      storageId?: Id<'_storage'>
+    }[]
+  >([])
   const [pendingFiles, setPendingFiles] = useState<
-    { id: string; file: File; previewUrl: string; kind: 'image' | 'video' }[]
+    {
+      id: string
+      file: File
+      previewUrl: string
+      kind: 'image' | 'video'
+      storageId?: Id<'_storage'>
+    }[]
   >([])
   const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const [compressProgress, setCompressProgress] = useState<number | null>(null)
+  const [audioNotice, setAudioNotice] = useState<string | null>(null)
+  const [isSending, setIsSending] = useState(false)
   const [draft, setDraft] = useState('')
   const [toolsOpen, setToolsOpen] = useState(false)
   // Markørens position i skrivefeltet: en mention kan skrives midt i teksten,
@@ -376,13 +397,47 @@ function ChatRoomView({
     }
   }
 
-  function clearPendingFiles() {
-    for (const item of pendingFiles) URL.revokeObjectURL(item.previewUrl)
-    setPendingFiles([])
-    setUploadProgress(null)
+  function syncPendingFiles(
+    next: {
+      id: string
+      file: File
+      previewUrl: string
+      kind: 'image' | 'video'
+      storageId?: Id<'_storage'>
+    }[],
+  ) {
+    pendingFilesRef.current = next
+    setPendingFiles(next)
   }
 
+  function clearPendingFiles(snapshotIds?: readonly string[]) {
+    const keep =
+      snapshotIds === undefined
+        ? []
+        : pendingFilesRef.current.filter(
+            (item) => !snapshotIds.includes(item.id),
+          )
+    for (const item of pendingFilesRef.current) {
+      if (snapshotIds === undefined || snapshotIds.includes(item.id)) {
+        URL.revokeObjectURL(item.previewUrl)
+      }
+    }
+    syncPendingFiles(keep)
+    setUploadProgress(null)
+    setCompressProgress(null)
+  }
+
+  useEffect(() => {
+    return () => {
+      compressAbortRef.current?.abort()
+      for (const item of pendingFilesRef.current) {
+        URL.revokeObjectURL(item.previewUrl)
+      }
+    }
+  }, [])
+
   function addPendingFiles(fileList: FileList | null) {
+    if (isSending) return
     if (!fileList || fileList.length === 0) return
     const incoming = Array.from(fileList)
     const error = validateChatFiles(incoming, pendingFiles.length)
@@ -400,36 +455,49 @@ function ChatRoomView({
           : ('image' as const),
     }))
     setSendError(null)
-    setPendingFiles((current) =>
-      [...current, ...next].slice(0, MAX_CHAT_ATTACHMENTS),
+    syncPendingFiles(
+      [...pendingFilesRef.current, ...next].slice(0, MAX_CHAT_ATTACHMENTS),
     )
   }
 
   function removePendingFile(id: string) {
-    setPendingFiles((current) => {
-      const target = current.find((item) => item.id === id)
-      if (target) URL.revokeObjectURL(target.previewUrl)
-      return current.filter((item) => item.id !== id)
-    })
+    if (isSending) return
+    const target = pendingFilesRef.current.find((item) => item.id === id)
+    if (target) URL.revokeObjectURL(target.previewUrl)
+    syncPendingFiles(pendingFilesRef.current.filter((item) => item.id !== id))
   }
 
-  async function uploadPendingFiles(): Promise<
-    { storageId: Id<'_storage'>; kind: 'image' | 'video' }[]
-  > {
+  async function uploadPendingFiles(
+    snapshot: typeof pendingFiles,
+  ): Promise<{ storageId: Id<'_storage'>; kind: 'image' | 'video' }[]> {
     const uploaded: { storageId: Id<'_storage'>; kind: 'image' | 'video' }[] =
       []
-    for (let index = 0; index < pendingFiles.length; index += 1) {
-      const item = pendingFiles[index]
+    const abort = new AbortController()
+    compressAbortRef.current = abort
+    for (let index = 0; index < snapshot.length; index += 1) {
+      const item = snapshot[index]
       if (item === undefined) continue
-      setUploadProgress(index / pendingFiles.length)
-      const prepared = await prepareChatMedia(item.file)
+      if (item.storageId !== undefined) {
+        uploaded.push({ storageId: item.storageId, kind: item.kind })
+        continue
+      }
+      setUploadProgress(index / snapshot.length)
+      const prepared = await prepareChatMedia(item.file, {
+        signal: abort.signal,
+        onProgress: (progress) => {
+          setCompressProgress(progress.progress)
+        },
+      })
+      setCompressProgress(null)
+      if (prepared.audioDropped) {
+        setAudioNotice('Videoen blev gemt uden lyd.')
+      }
       try {
         const storageId = await postChatFile(
           () => generateUploadUrl({ room }),
           prepared.blob,
           prepared.mimeType,
-          (ratio) =>
-            setUploadProgress((index + ratio * 0.8) / pendingFiles.length),
+          (ratio) => setUploadProgress((index + ratio * 0.8) / snapshot.length),
         )
         let thumbnailStorageId: Id<'_storage'> | undefined
         if (prepared.thumbnail !== null) {
@@ -455,25 +523,38 @@ function ChatRoomView({
           )
         }
         uploaded.push({ storageId, kind: prepared.kind })
+        syncPendingFiles(
+          pendingFilesRef.current.map((file) =>
+            file.id === item.id ? { ...file, storageId } : file,
+          ),
+        )
       } finally {
         URL.revokeObjectURL(prepared.previewUrl)
       }
     }
+    compressAbortRef.current = null
     setUploadProgress(1)
     return uploaded
   }
 
   function sendCurrentDraft() {
     const rawContent = draft.trim()
-    const hasMedia = pendingFiles.length > 0
+    const snapshot = pendingFilesRef.current
+    const hasMedia = snapshot.length > 0
     if ((!rawContent && !hasMedia) || rawContent.length > MAX_MESSAGE_LENGTH) {
       return
     }
-    if (uploadProgress !== null) return
+    if (isSending || uploadProgress !== null) return
 
     // De lokale kommandoer sender ingenting og skal derfor virke, også mens en
     // tidligere besked stadig er undervejs.
     const command = rawContent ? parseChatCommand(rawContent) : null
+    if (hasMedia && command && command.kind !== 'message') {
+      setSendError(
+        'Kommandoer kan ikke sendes sammen med billeder eller video.',
+      )
+      return
+    }
     if (command && command.kind === 'poll') {
       setDraft('')
       setSendError(null)
@@ -489,9 +570,17 @@ function ChatRoomView({
 
     const content = command ? command.content : rawContent
     if (content.length > MAX_MESSAGE_LENGTH) return
+    if (hasMedia && command?.messageType === 'action') {
+      setSendError('Handlingsbeskeder kan ikke have billeder eller video.')
+      return
+    }
 
+    const alreadyUploaded = snapshot.every(
+      (item) => item.storageId !== undefined,
+    )
     if (
       hasMedia &&
+      !alreadyUploaded &&
       typeof navigator !== 'undefined' &&
       navigator.onLine === false
     ) {
@@ -509,11 +598,25 @@ function ChatRoomView({
     ).filter((id) => id !== viewer.profileId)
 
     setSendError(null)
+    setAudioNotice(null)
     const replyToMessageId = replyingTo?.messageId ?? null
+    const snapshotIds = snapshot.map((item) => item.id)
+    const draftSnapshot = draft
+    setIsSending(true)
+    if (!hasMedia) {
+      setDraft('')
+      setCaret(0)
+      setPickedMentionIds([])
+    }
 
     void (async () => {
       try {
-        const attachments = hasMedia ? await uploadPendingFiles() : []
+        const attachments = hasMedia ? await uploadPendingFiles(snapshot) : []
+        if (hasMedia) {
+          setDraft('')
+          setCaret(0)
+          setPickedMentionIds([])
+        }
         await chat.sendMessage({
           content,
           replyToMessageId,
@@ -523,20 +626,20 @@ function ChatRoomView({
           ...(mentions.length > 0 ? { mentions } : {}),
           ...(attachments.length > 0 ? { attachments } : {}),
         })
-        setDraft('')
-        setCaret(0)
-        setPickedMentionIds([])
-        clearPendingFiles()
+        if (hasMedia) clearPendingFiles(snapshotIds)
         setReplyingToId(null)
       } catch (caught) {
         setUploadProgress(null)
+        setCompressProgress(null)
         setSendError(
           chatMediaErrorMessage(
             caught,
             'Beskeden kunne ikke sendes. Prøv igen.',
           ),
         )
-        setDraft((current) => current || rawContent)
+        setDraft((current) => current || draftSnapshot)
+      } finally {
+        setIsSending(false)
       }
     })()
   }
@@ -825,9 +928,7 @@ function ChatRoomView({
                     </span>{' '}
                     <span className="text-ink-body">
                       {message.content.trim() ||
-                        (message.attachments && message.attachments.length > 0
-                          ? 'Vedhæftet medie'
-                          : '')}
+                        chatAttachmentPreview(message.attachments)}
                     </span>
                   </li>
                 ))}
@@ -978,9 +1079,7 @@ function ChatRoomView({
                 <span className="font-medium">Svarer {replyingToName}</span>
                 <span className="block truncate opacity-75">
                   {replyingTo.content.trim() ||
-                    (replyingTo.attachments && replyingTo.attachments.length > 0
-                      ? 'Vedhæftet medie'
-                      : '')}
+                    chatAttachmentPreview(replyingTo.attachments)}
                 </span>
               </p>
               <button
@@ -1078,8 +1177,9 @@ function ChatRoomView({
                   <button
                     type="button"
                     onClick={() => removePendingFile(item.id)}
+                    disabled={isSending}
                     aria-label={`Fjern ${item.file.name}`}
-                    className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white"
+                    className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white disabled:opacity-50"
                   >
                     ×
                   </button>
@@ -1087,9 +1187,29 @@ function ChatRoomView({
               ))}
             </ul>
           )}
-          {uploadProgress !== null && (
+          {compressProgress !== null && (
+            <p role="status" className="text-sm text-ink-muted">
+              Komprimerer video…
+              {compressProgress !== null && compressProgress > 0
+                ? ` ${Math.round(compressProgress * 100)}%`
+                : ''}
+              <button
+                type="button"
+                onClick={() => compressAbortRef.current?.abort()}
+                className="ml-2 underline"
+              >
+                Annuller
+              </button>
+            </p>
+          )}
+          {uploadProgress !== null && compressProgress === null && (
             <p role="status" className="text-sm text-ink-muted">
               Lægger filer op… {Math.round(uploadProgress * 100)}%
+            </p>
+          )}
+          {audioNotice && (
+            <p role="status" className="text-sm text-ink-muted">
+              {audioNotice}
             </p>
           )}
           <div className="flex items-end gap-2">
@@ -1108,10 +1228,22 @@ function ChatRoomView({
             <input
               ref={cameraInputRef}
               type="file"
-              accept="image/*,video/*"
+              accept="image/*"
               capture="environment"
               className="sr-only"
-              aria-label="Tag et billede eller en video med kameraet"
+              aria-label="Tag et billede med kameraet"
+              onChange={(event) => {
+                addPendingFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
+            <input
+              ref={videoCameraInputRef}
+              type="file"
+              accept="video/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Optag en video med kameraet"
               onChange={(event) => {
                 addPendingFiles(event.target.files)
                 event.target.value = ''
@@ -1120,20 +1252,32 @@ function ChatRoomView({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
+              disabled={isSending}
               aria-label="Vedhæft billede eller video"
               title="Vedhæft"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-lg"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-lg disabled:opacity-50"
             >
               <span aria-hidden="true">📎</span>
             </button>
             <button
               type="button"
               onClick={() => cameraInputRef.current?.click()}
-              aria-label="Tag billede eller video"
+              disabled={isSending}
+              aria-label="Tag et billede med kameraet"
               title="Kamera"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-lg sm:hidden"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-lg disabled:opacity-50 sm:hidden"
             >
               <span aria-hidden="true">📷</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => videoCameraInputRef.current?.click()}
+              disabled={isSending}
+              aria-label="Optag en video med kameraet"
+              title="Video"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong text-lg disabled:opacity-50 sm:hidden"
+            >
+              <span aria-hidden="true">🎬</span>
             </button>
             <textarea
               ref={draftRef}
@@ -1165,6 +1309,7 @@ function ChatRoomView({
             <button
               type="submit"
               disabled={
+                isSending ||
                 uploadProgress !== null ||
                 (!draft.trim() && pendingFiles.length === 0)
               }

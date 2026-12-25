@@ -61,7 +61,13 @@ describe('preview af chatmedie', () => {
     expect(previewOfChatAttachments([{ kind: 'image' }])).toBe('📷 Billede')
     expect(previewOfChatAttachments([{ kind: 'video' }])).toBe('🎬 Video')
     expect(previewOfChatMessage('', [{ kind: 'image' }])).toBe('📷 Billede')
+    expect(
+      previewOfChatMessage('', [{ kind: 'image' }, { kind: 'image' }]),
+    ).toBe('📷 Billeder')
     expect(previewOfChatMessage('Hej', [{ kind: 'image' }])).toBe('Hej')
+    expect(
+      previewOfChatAttachments([{ kind: 'image' }, { kind: 'image' }]),
+    ).toBe('📷 Billeder')
   })
 })
 
@@ -235,6 +241,255 @@ describe('chatMedia autorisation og ejerskab', () => {
     expect(message?.authorId).toBeUndefined()
     expect(message?.content).toBe('Farvel')
     expect(message?.attachments).toEqual([])
+  })
+
+  it('afviser SVG, tomme filer, ugyldige miniaturer og for store billeder', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asMember = await withAuthUser(t, member.userId)
+
+    const svg = await storeFile(t, '<svg></svg>', 'image/svg+xml')
+    expect(
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId: svg,
+      }),
+    ).toEqual({ ok: false, error: 'CHAT_UPLOAD_UNSUPPORTED_TYPE' })
+    expect(await t.run((ctx) => ctx.storage.getUrl(svg))).toBeNull()
+
+    const empty = await storeFile(t, '', 'image/jpeg')
+    expect(
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId: empty,
+      }),
+    ).toEqual({ ok: false, error: 'CHAT_UPLOAD_EMPTY' })
+
+    const image = await storeFile(t, 'jpeg-bytes', 'image/jpeg')
+    const badThumb = await storeFile(t, 'pdf', 'application/pdf')
+    expect(
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId: image,
+        thumbnailStorageId: badThumb,
+      }),
+    ).toEqual({ ok: false, error: 'CHAT_THUMBNAIL_INVALID' })
+  })
+
+  it('afviser mere end fire vedhæftninger, dubletter og action-beskeder med medie', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asMember = await withAuthUser(t, member.userId)
+    const ids: Id<'_storage'>[] = []
+    for (let i = 0; i < 5; i += 1) {
+      const storageId = await storeFile(t, `jpeg-${i}`, 'image/jpeg')
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId,
+      })
+      ids.push(storageId)
+    }
+    await expect(
+      asMember.mutation(api.chat.sendMessage, {
+        clientId: 'for-mange',
+        room: 'general',
+        content: '',
+        attachments: ids.map((storageId) => ({ storageId })),
+      }),
+    ).rejects.toThrow('CHAT_TOO_MANY_ATTACHMENTS')
+
+    await expect(
+      asMember.mutation(api.chat.sendMessage, {
+        clientId: 'dublet',
+        room: 'general',
+        content: '',
+        attachments: [{ storageId: ids[0]! }, { storageId: ids[0]! }],
+      }),
+    ).rejects.toThrow('CHAT_ATTACHMENT_DUPLICATE')
+
+    await expect(
+      asMember.mutation(api.chat.sendMessage, {
+        clientId: 'action-medie',
+        room: 'general',
+        content: 'vinker',
+        messageType: 'action',
+        attachments: [{ storageId: ids[0]! }],
+      }),
+    ).rejects.toThrow('CHAT_ATTACHMENT_ACTION_FORBIDDEN')
+  })
+
+  it('afviser upload nummer 21 der ikke er sendt', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asMember = await withAuthUser(t, member.userId)
+    for (let i = 0; i < 20; i += 1) {
+      const storageId = await storeFile(t, `u-${i}`, 'image/jpeg')
+      const registered = await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId,
+      })
+      expect(registered.ok).toBe(true)
+    }
+    const extra = await storeFile(t, 'extra', 'image/jpeg')
+    expect(
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId: extra,
+      }),
+    ).toEqual({ ok: false, error: 'CHAT_TOO_MANY_UPLOADS' })
+  })
+
+  it('afviser en fil fra et andet rum og skjuler admin-medie for almindelige medlemmer', async () => {
+    const t = setup()
+    const admin = await seedMember(t, {
+      email: 'admin@example.com',
+      fullName: 'Admin',
+      isAdmin: true,
+    })
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asAdmin = await withAuthUser(t, admin.userId)
+    const asMember = await withAuthUser(t, member.userId)
+    const storageId = await storeFile(t, 'jpeg-bytes', 'image/jpeg')
+    await asAdmin.mutation(api.chatMedia.registerUpload, {
+      room: 'admin',
+      storageId,
+    })
+    await expect(
+      asAdmin.mutation(api.chat.sendMessage, {
+        clientId: 'forkert-rum',
+        room: 'general',
+        content: '',
+        attachments: [{ storageId }],
+      }),
+    ).rejects.toThrow('CHAT_ATTACHMENT_WRONG_ROOM')
+
+    const sent = await asAdmin.mutation(api.chat.sendMessage, {
+      clientId: 'admin-medie',
+      room: 'admin',
+      content: '',
+      attachments: [{ storageId }],
+    })
+    await expect(
+      asMember.query(api.chat.history, {
+        room: 'admin',
+        paginationOpts: { numItems: 10, cursor: null },
+      }),
+    ).rejects.toThrow('NOT_ADMIN')
+    const history = await asAdmin.query(api.chat.history, {
+      room: 'admin',
+      paginationOpts: { numItems: 10, cursor: null },
+    })
+    expect(history.page[0]?.messageId).toBe(sent.messageId)
+    expect(history.page[0]?.attachments[0]?.url).toEqual(expect.any(String))
+  })
+
+  it('afviser storageIds der allerede ejes af galleriet', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asMember = await withAuthUser(t, member.userId)
+    const storageId = await storeFile(t, 'jpeg-bytes', 'image/jpeg')
+    await asMember.mutation(api.gallery.createPhoto, { storageId })
+    expect(
+      await asMember.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId,
+      }),
+    ).toEqual({ ok: false, error: 'CHAT_UPLOAD_ALREADY_USED' })
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull()
+  })
+
+  it('lader ikke galleri, avatar eller lyd slette en chat-ejet fil', async () => {
+    const t = setup()
+    const member = await seedMember(t, {
+      email: 'medlem@example.com',
+      fullName: 'Medlem',
+    })
+    const asMember = await withAuthUser(t, member.userId)
+    const storageId = await storeFile(t, 'jpeg-bytes', 'image/jpeg')
+    await asMember.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId,
+    })
+
+    await expect(
+      asMember.mutation(api.gallery.createPhoto, { storageId }),
+    ).rejects.toThrow('PHOTO_UPLOAD_NOT_FOUND')
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull()
+
+    await expect(
+      asMember.mutation(api.members.saveAvatar, { storageId }),
+    ).rejects.toThrow('AVATAR_UPLOAD_NOT_FOUND')
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull()
+
+    expect(
+      await asMember.mutation(api.audio.createClip, {
+        storageId,
+        title: 'Fugl',
+      }),
+    ).toEqual({ ok: false, error: 'AUDIO_UPLOAD_NOT_FOUND' })
+    expect(await t.run((ctx) => ctx.storage.getUrl(storageId))).not.toBeNull()
+  })
+
+  it('rydder en forældreløs upload selv når 50 ældre vedhæftede uploads findes', async () => {
+    const t = setup()
+    const owner = await seedMember(t, {
+      email: 'ejer@example.com',
+      fullName: 'Ejer',
+    })
+    const asOwner = await withAuthUser(t, owner.userId)
+    const old = Date.now() - CHAT_UPLOAD_ORPHAN_MS - 5000
+    for (let i = 0; i < 50; i += 1) {
+      const storageId = await storeFile(t, `attached-${i}`, 'image/jpeg')
+      await asOwner.mutation(api.chatMedia.registerUpload, {
+        room: 'general',
+        storageId,
+      })
+      await asOwner.mutation(api.chat.sendMessage, {
+        clientId: `attached-${i}`,
+        room: 'general',
+        content: '',
+        attachments: [{ storageId }],
+      })
+      await t.run(async (ctx) => {
+        const row = await ctx.db
+          .query('chatUploads')
+          .withIndex('by_storage_id', (q) => q.eq('storageId', storageId))
+          .unique()
+        if (row === null) throw new Error('missing attached upload')
+        await ctx.db.patch(row._id, { createdAt: old })
+      })
+    }
+    const orphanId = await storeFile(t, 'orphan', 'image/jpeg')
+    await asOwner.mutation(api.chatMedia.registerUpload, {
+      room: 'general',
+      storageId: orphanId,
+    })
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query('chatUploads')
+        .withIndex('by_storage_id', (q) => q.eq('storageId', orphanId))
+        .unique()
+      if (row === null) throw new Error('missing orphan')
+      await ctx.db.patch(row._id, { createdAt: old + 1 })
+    })
+    const result = await t.mutation(internal.chatMedia.cleanupOrphanUploads, {})
+    expect(result.deleted).toBe(1)
+    expect(await t.run((ctx) => ctx.storage.getUrl(orphanId))).toBeNull()
   })
 
   it('rydder uploads der aldrig blev sendt', async () => {

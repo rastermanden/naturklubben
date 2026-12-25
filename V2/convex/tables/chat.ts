@@ -140,7 +140,8 @@ export const chatTables = {
     .index('by_thumbnail_storage_id', ['thumbnailStorageId'])
     .index('by_uploader', ['uploaderId'])
     .index('by_created_at', ['createdAt'])
-    .index('by_message', ['messageId']),
+    .index('by_message', ['messageId'])
+    .index('by_message_and_created_at', ['messageId', 'createdAt']),
 
   /**
    * Én mail pr. besked til assistenten. Rækken tages, før mailen sendes,
