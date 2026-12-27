@@ -122,6 +122,11 @@ export const notify = internalAction({
   args: { messageId: v.id('messages') },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
+    if (env.PREVIEW_SEED === '1') {
+      console.log('Omtale-mail sprunget over i preview')
+      return null
+    }
+
     const message = await ctx.runQuery(internal.assistantMentionMail.detail, {
       messageId: args.messageId,
     })

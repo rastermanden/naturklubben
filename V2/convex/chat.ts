@@ -759,16 +759,22 @@ export const sendMessage = mutation({
     })
 
     const assistantProfileId = await findAssistantProfileId(ctx)
-    if (
-      messageMentionsAssistant({
-        content: args.content,
-        mentionIds: mentions.map((id) => String(id)),
-        assistantProfileId:
-          assistantProfileId === null ? null : String(assistantProfileId),
-        authorProfileId: String(profile._id),
-      })
-    ) {
+    const mentionsAssistant = messageMentionsAssistant({
+      content: args.content,
+      mentionIds: mentions.map((id) => String(id)),
+      assistantProfileId:
+        assistantProfileId === null ? null : String(assistantProfileId),
+      authorProfileId: String(profile._id),
+    })
+    if (mentionsAssistant) {
       await ctx.scheduler.runAfter(0, internal.assistantMentionMail.notify, {
+        messageId,
+      })
+    } else if (
+      assistantProfileId === null ||
+      profile._id !== assistantProfileId
+    ) {
+      await ctx.scheduler.runAfter(0, internal.assistantChatMail.notify, {
         messageId,
       })
     }

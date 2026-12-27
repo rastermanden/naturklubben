@@ -89,6 +89,30 @@ export function assistantMentionMail(input: {
   return { subject, text, html }
 }
 
+/** Mail om en ny chatbesked. Emnet er et andet end omtalemailen. */
+export function assistantNewMessageMail(input: {
+  room: 'general' | 'admin'
+  authorName: string
+  createdAt: number
+  content: string
+  siteUrl: string
+}): { subject: string; text: string; html: string } {
+  const room = roomLabel(input.room)
+  const when = formatChatTime(input.createdAt)
+  const link = chatLink(input.siteUrl, input.room)
+  const subject = `Ny besked i ${room}`
+  const text = [
+    `${input.authorName} skrev i ${room}.`,
+    when,
+    '',
+    input.content,
+    '',
+    link,
+  ].join('\n')
+  const html = `<!doctype html><html lang="da"><body><p><strong>${escapeHtml(input.authorName)}</strong> skrev i ${escapeHtml(room)}.</p><p>${escapeHtml(when)}</p><p>${escapeHtml(input.content).replaceAll('\n', '<br>')}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p></body></html>`
+  return { subject, text, html }
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
