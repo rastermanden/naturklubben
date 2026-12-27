@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   assistantMentionEmail,
   assistantMentionMail,
+  assistantNewMessageMail,
   assistantProfileEmail,
+  formatChatTime,
   mentionsAssistantText,
   messageMentionsAssistant,
 } from './assistantMention'
@@ -97,5 +99,43 @@ describe('assistantMentionMail', () => {
     expect(mail.text).toContain('https://naturklubben.dk/admin/chat')
     expect(mail.html).toContain('https://naturklubben.dk/admin/chat')
     expect(mail.text).toMatch(/\d{2}\.\d{2}\.\d{4}/)
+  })
+})
+
+describe('assistantNewMessageMail', () => {
+  it('har rum, afsender, tid, tekst og link, og et andet emne end omtalen', () => {
+    const mail = assistantNewMessageMail({
+      room: 'general',
+      authorName: 'Martin <script>',
+      createdAt: Date.UTC(2026, 10, 3, 4, 42),
+      content: 'Hej\n<b>der</b>',
+      siteUrl: 'https://naturklubben.dk/',
+    })
+    expect(mail.subject).toBe('Ny besked i Chat')
+    expect(mail.subject).not.toBe('Omtale i Chat')
+    expect(mail.text).toContain('Martin <script>')
+    expect(mail.text).toContain('Chat')
+    expect(mail.text).toContain('Hej\n<b>der</b>')
+    expect(mail.text).toContain('https://naturklubben.dk/chat')
+    expect(mail.html).toContain('Martin &lt;script&gt;')
+    expect(mail.html).toContain('Hej<br>&lt;b&gt;der&lt;/b&gt;')
+    expect(mail.html).toContain('https://naturklubben.dk/chat')
+    expect(mail.html).not.toContain('<script>')
+    expect(mail.text).toContain(formatChatTime(Date.UTC(2026, 10, 3, 4, 42)))
+    expect(formatChatTime(Date.UTC(2026, 10, 3, 4, 42))).toContain('05.42')
+  })
+
+  it('bruger Admin-chat og admin-linket', () => {
+    const mail = assistantNewMessageMail({
+      room: 'admin',
+      authorName: 'Martin',
+      createdAt: Date.UTC(2026, 10, 3, 4, 42),
+      content: '📷 Billede',
+      siteUrl: 'https://naturklubben.dk',
+    })
+    expect(mail.subject).toBe('Ny besked i Admin-chat')
+    expect(mail.text).toContain('📷 Billede')
+    expect(mail.text).toContain('https://naturklubben.dk/admin/chat')
+    expect(mail.html).toContain('https://naturklubben.dk/admin/chat')
   })
 })

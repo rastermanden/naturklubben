@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createTestConvex,
+  testEnv,
   withAuthUser,
   type TestConvexInstance,
 } from '../test/convexTestAuth'
@@ -92,5 +93,26 @@ describe('omtale-mail', () => {
 
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     expect(await mailCount(t)).toBe(3)
+  })
+
+  it('sender ikke i preview, selv om Resend-nøglen er sat', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    testEnv().PREVIEW_SEED = '1'
+    testEnv().RESEND_API_KEY = 're_test_preview_skal_ikke_bruges'
+    try {
+      const t = createTestConvex()
+      await seedProfile(t, DEFAULT_ASSISTANT_EMAIL, 'Grok Bot', true)
+      const member = await seedProfile(t, 'martin@example.com', 'Martin', true)
+      await send(t, member.userId, { clientId: 'preview', content: 'Hej Grok' })
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+      expect(await mailCount(t)).toBe(0)
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      delete testEnv().PREVIEW_SEED
+      delete testEnv().RESEND_API_KEY
+    }
   })
 })

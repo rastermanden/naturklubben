@@ -154,6 +154,16 @@ export const chatTables = {
   }).index('by_message', ['messageId']),
 
   /**
+   * Én mail pr. ny chatbesked til assistenten. Rækken tages, før mailen
+   * sendes, så et gentaget kald ikke sender den samme besked to gange.
+   * Omtaler bruger `assistantMentionMails` og får ikke også denne mail.
+   */
+  assistantChatMails: defineTable({
+    messageId: v.id('messages'),
+    sentAt: v.number(),
+  }).index('by_message', ['messageId']),
+
+  /**
    * Reaktioner. Det kombinerede indeks håndhæver "én af hver reaktion pr.
    * medlem pr. besked" i praksis: mutationen slår op på alle tre felter, før
    * den indsætter eller sletter.
