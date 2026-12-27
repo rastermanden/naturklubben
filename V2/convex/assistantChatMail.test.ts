@@ -103,6 +103,8 @@ describe('ny-besked-mail', () => {
     vi.unstubAllGlobals()
     delete testEnv().PREVIEW_SEED
     delete testEnv().RESEND_API_KEY
+    delete testEnv().ASSISTANT_CHAT_EMAIL
+    delete testEnv().ASSISTANT_MENTION_EMAIL
   })
 
   it('sender for en chatbesked og en admin-chatbesked', async () => {
@@ -269,6 +271,56 @@ describe('ny-besked-mail', () => {
 
     expect(await chatMailCount(t)).toBe(0)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sender ny-besked-mail til ASSISTANT_CHAT_EMAIL når den er sat', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    testEnv().RESEND_API_KEY = 're_test_chat_mail'
+    testEnv().ASSISTANT_CHAT_EMAIL = 'chat-inbox@example.com'
+    testEnv().ASSISTANT_MENTION_EMAIL = 'mention-inbox@example.com'
+    const t = createTestConvex()
+    await seedProfile(t, DEFAULT_ASSISTANT_EMAIL, 'Grok Bot', true)
+    const member = await seedProfile(t, 'martin@example.com', 'Martin')
+
+    await send(t, member.userId, { clientId: 'chat-modtager', content: 'Hej' })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+
+    const bodies = resendBodies(fetchMock)
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]?.to).toEqual(['chat-inbox@example.com'])
+    expect(bodies[0]?.subject).toBe('Ny besked i Chat')
+  })
+
+  it('falder tilbage til omtalemodtageren uden ASSISTANT_CHAT_EMAIL', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    testEnv().RESEND_API_KEY = 're_test_chat_mail'
+    delete testEnv().ASSISTANT_CHAT_EMAIL
+    testEnv().ASSISTANT_MENTION_EMAIL = 'mention-inbox@example.com'
+    const t = createTestConvex()
+    await seedProfile(t, DEFAULT_ASSISTANT_EMAIL, 'Grok Bot', true)
+    const member = await seedProfile(t, 'martin@example.com', 'Martin')
+
+    await send(t, member.userId, {
+      clientId: 'mention-fallback',
+      content: 'Hej',
+    })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+
+    const bodies = resendBodies(fetchMock)
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]?.to).toEqual(['mention-inbox@example.com'])
   })
 
   it('sender heller ikke omtalemail i preview', async () => {

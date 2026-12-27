@@ -8,7 +8,7 @@ import {
 } from './_generated/server'
 import { authFromAddress, postResendEmail } from './authEmail'
 import {
-  assistantMentionEmail,
+  assistantChatEmail,
   assistantNewMessageMail,
   messageMentionsAssistant,
 } from './assistantMention'
@@ -22,7 +22,10 @@ export const detail = internalQuery({
     if (message === null || message.deletedAt !== undefined) return null
     const authorId = message.authorId
     if (authorId === undefined) return null
-    const to = assistantMentionEmail(env.ASSISTANT_MENTION_EMAIL)
+    const to = assistantChatEmail(
+      env.ASSISTANT_CHAT_EMAIL,
+      env.ASSISTANT_MENTION_EMAIL,
+    )
     const assistantProfileId = await findAssistantProfileId(ctx)
     if (
       assistantProfileId !== null &&

@@ -24,6 +24,20 @@ export function assistantMentionEmail(override: string | undefined): string {
   return DEFAULT_ASSISTANT_EMAIL
 }
 
+/**
+ * Modtageren af ny-besked-mailen. Egen indbakke, så den kan vække en anden
+ * automation end omtalen. Uden gyldig `ASSISTANT_CHAT_EMAIL` bruges
+ * omtalemodtageren, og ellers assistentens egen adresse.
+ */
+export function assistantChatEmail(
+  chatOverride: string | undefined,
+  mentionOverride: string | undefined,
+): string {
+  const trimmed = chatOverride?.trim().toLowerCase()
+  if (trimmed && /^[^\s@]+@[^\s@]+$/.test(trimmed)) return trimmed
+  return assistantMentionEmail(mentionOverride)
+}
+
 export function mentionsAssistantText(content: string): boolean {
   return ASSISTANT_WORD.test(content)
 }

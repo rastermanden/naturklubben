@@ -95,6 +95,42 @@ describe('omtale-mail', () => {
     expect(await mailCount(t)).toBe(3)
   })
 
+  it('bruger stadig ASSISTANT_MENTION_EMAIL, også når chat-adressen er sat', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    testEnv().RESEND_API_KEY = 're_test_mention_mail'
+    testEnv().ASSISTANT_CHAT_EMAIL = 'chat-inbox@example.com'
+    testEnv().ASSISTANT_MENTION_EMAIL = 'mention-inbox@example.com'
+    try {
+      const t = createTestConvex()
+      await seedProfile(t, DEFAULT_ASSISTANT_EMAIL, 'Grok Bot', true)
+      const member = await seedProfile(t, 'martin@example.com', 'Martin', true)
+      await send(t, member.userId, { clientId: 'omtale', content: 'Hej Grok' })
+      await t.finishAllScheduledFunctions(vi.runAllTimers)
+      const bodies = (
+        fetchMock.mock.calls as unknown as Array<[unknown, RequestInit?]>
+      ).flatMap(([url, init]) => {
+        if (!String(url).includes('api.resend.com') || init?.body == null) {
+          return []
+        }
+        return [JSON.parse(String(init.body))]
+      })
+      expect(bodies).toHaveLength(1)
+      expect(bodies[0]?.to).toEqual(['mention-inbox@example.com'])
+      expect(bodies[0]?.subject).toBe('Omtale i Chat')
+    } finally {
+      vi.unstubAllGlobals()
+      delete testEnv().RESEND_API_KEY
+      delete testEnv().ASSISTANT_CHAT_EMAIL
+      delete testEnv().ASSISTANT_MENTION_EMAIL
+    }
+  })
+
   it('sender ikke i preview, selv om Resend-nøglen er sat', async () => {
     vi.useFakeTimers()
     const fetchMock = vi.fn()
