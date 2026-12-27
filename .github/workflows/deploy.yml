@@ -49,6 +49,7 @@ jobs:
           printf '%s' "$RESEND_API_KEY" | npx convex env set RESEND_API_KEY
           npx convex env set SITE_URL https://naturklubben.dk
           npx convex env set ASSISTANT_MENTION_EMAIL 'indkob+naturklubben@mail.grokbot.com'
+          npx convex env set ASSISTANT_CHAT_EMAIL 'indkob+naturklubben-chat@mail.grokbot.com'
           if [[ -f ../.github/PROBE_MENTION_MAIL ]]; then
             confirm=$(tr -d '[:space:]' < ../.github/PROBE_MENTION_MAIL)
             npx convex run assistantMentionMail:probe "$(printf '{"confirm":"%s"}' "$confirm")"

@@ -44,6 +44,11 @@ const app = defineApp({
      */
     ASSISTANT_MENTION_EMAIL: v.optional(v.string()),
     /**
+     * Modtageren, når der kommer en ny chatbesked. Uden denne variabel
+     * bruges `ASSISTANT_MENTION_EMAIL`, og ellers assistentens egen adresse.
+     */
+    ASSISTANT_CHAT_EMAIL: v.optional(v.string()),
+    /**
      * Betalt checkout. Standard er slået fra. Sæt præcis `true` for at åbne.
      */
     PAID_CHECKOUT_ENABLED: v.optional(v.string()),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  assistantChatEmail,
   assistantMentionEmail,
   assistantMentionMail,
   assistantNewMessageMail,
@@ -137,5 +138,25 @@ describe('assistantNewMessageMail', () => {
     expect(mail.text).toContain('📷 Billede')
     expect(mail.text).toContain('https://naturklubben.dk/admin/chat')
     expect(mail.html).toContain('https://naturklubben.dk/admin/chat')
+  })
+})
+
+describe('assistantChatEmail', () => {
+  it('bruger chat-adressen, ellers omtalen, ellers standarden', () => {
+    expect(assistantChatEmail(undefined, undefined)).toBe(
+      'naturklubben-test@agentmail.to',
+    )
+    expect(assistantChatEmail(undefined, '  Omtale@example.com ')).toBe(
+      'omtale@example.com',
+    )
+    expect(
+      assistantChatEmail('  Chat@example.com ', 'omtale@example.com'),
+    ).toBe('chat@example.com')
+    expect(assistantChatEmail('ikke en mail', 'omtale@example.com')).toBe(
+      'omtale@example.com',
+    )
+    expect(assistantChatEmail('ikke en mail', 'heller ikke')).toBe(
+      'naturklubben-test@agentmail.to',
+    )
   })
 })
